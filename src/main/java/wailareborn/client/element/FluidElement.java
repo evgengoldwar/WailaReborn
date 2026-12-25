@@ -31,13 +31,10 @@ public class FluidElement extends BarElement {
     }
 
     @Override
-    protected void fill(float x, float y, float width, float height, float alpha) {
+    protected boolean texture(float x, float y, float width, float height, float radius, float alpha) {
         IIcon icon = fluid.getFluid()
             .getIcon(fluid);
-        if (icon == null) {
-            super.fill(x, y, width, height, alpha);
-            return;
-        }
+        if (icon == null) return false;
         Minecraft.getMinecraft()
             .getTextureManager()
             .bindTexture(TextureMap.locationBlocksTexture);
@@ -47,8 +44,10 @@ public class FluidElement extends BarElement {
             y,
             width,
             height,
+            radius,
             fluid.getFluid()
                 .getColor(fluid),
             alpha);
+        return true;
     }
 }

@@ -90,6 +90,7 @@ public class ConfigScreen extends GuiScreen {
         rows.add(new SettingRow.Toggle(client, "enabled"));
         rows.add(new SettingRow.Title("look"));
         rows.add(new SettingRow.Link("style", () -> mc.displayGuiScreen(new ConfigScreen(this, true))));
+        rows.add(new SettingRow.Link("bars", () -> mc.displayGuiScreen(new BarsScreen(this))));
         rows.add(new SettingRow.Slider(client, "scale", 0.05, "%.0f%%", 100));
         rows.add(new SettingRow.Toggle(client, "showModel"));
         rows.add(new SettingRow.Slider(client, "modelSize", 1, "%.0f", 1));

@@ -10,6 +10,7 @@ Tooltip for Minecraft 1.7.10 (Forge) that shows what you are looking at, in the 
 - Applied Energistics: channels, energy, space in cells and what is being crafted
 - Tool needed to harvest the block and mining progress
 - Everything other mods add to Waila (needs Waila installed)
+- Every kind of progress bar has its own look, colours, height and text
 - Every row can be hidden, moved behind `Shift` or dragged to another place, separately for blocks, mobs and fluids, with a search that finds the rows of all installed mods
 - Border with a gradient from the colours of the block or mob, or with your own colours, and four themes
 - Several animations to choose from, English and Russian

@@ -7,8 +7,10 @@ import net.minecraft.client.resources.I18n;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.common.config.Property;
 
+import wailareborn.BarStyle;
 import wailareborn.Config;
 import wailareborn.client.Animation;
+import wailareborn.client.element.BarElement;
 import wailareborn.client.render.Draw;
 
 /** One line of the settings panel. Reads and writes the config directly. */
@@ -32,7 +34,7 @@ abstract class SettingRow {
 
     /** Text shown while the mouse is over the row, or null. */
     String description() {
-        return I18n.format("wailareborn.config." + name + ".tooltip");
+        return I18n.format("wailareborn.config." + textKey() + ".tooltip");
     }
 
     /** Coordinates of the mouse are relative to the row. */
@@ -47,7 +49,12 @@ abstract class SettingRow {
     }
 
     protected String label() {
-        return I18n.format("wailareborn.config." + name);
+        return I18n.format("wailareborn.config." + textKey());
+    }
+
+    /** All bars have the same settings, so they share their texts. */
+    protected final String textKey() {
+        return Config.BARS.equals(category) ? "bar." + name.substring(name.indexOf('.') + 1) : name;
     }
 
     protected Property property() {
@@ -150,7 +157,7 @@ abstract class SettingRow {
             Draw.rounded(left, y + 2, BOX, 14, 3, hovered ? 0xFF3A4054 : 0xFF2C3040);
             font.drawStringWithShadow("<", left + 4, y + 5, DIM);
             font.drawStringWithShadow(">", left + BOX - 9, y + 5, DIM);
-            String value = I18n.format("wailareborn.config." + name + "." + property().getString());
+            String value = I18n.format("wailareborn.config." + textKey() + "." + property().getString());
             value = font.trimStringToWidth(value, BOX - 22);
             font.drawStringWithShadow(value, left + (BOX - font.getStringWidth(value)) / 2, y + 5, 0xFFFFFFFF);
         }
@@ -166,6 +173,52 @@ abstract class SettingRow {
             int left = width - BOX;
             int step = mouseX >= left && mouseX < left + BOX / 2 ? values.length - 1 : 1;
             set(values[(index + step) % values.length]);
+            return true;
+        }
+    }
+
+    /** Small examples of all looks of a bar to choose from. */
+    static final class Styles extends SettingRow {
+
+        private static final int COLUMNS = 4, GAP = 4, TOP = 17, LINE = 16;
+
+        private final String kind;
+
+        Styles(String category, String name, String kind) {
+            super(category, name, TOP + (BarStyle.STYLES.length + COLUMNS - 1) / COLUMNS * LINE + 2);
+            this.kind = kind;
+        }
+
+        private static float cellWidth(int width) {
+            return (width - GAP * (COLUMNS - 1)) / (float) COLUMNS;
+        }
+
+        @Override
+        void draw(FontRenderer font, int x, int y, int width, boolean hovered) {
+            BarStyle current = BarStyle.get(kind);
+            String value = I18n.format("wailareborn.config.bar.style." + current.style);
+            int valueWidth = font.getStringWidth(value);
+            drawLabel(font, label(), x, y + 4, width - valueWidth - 6, hovered ? 0xFFFFFFFF : TEXT);
+            font.drawStringWithShadow(value, x + width - valueWidth, y + 4, DIM);
+            float w = cellWidth(width);
+            for (int i = 0; i < BarStyle.STYLES.length; i++) {
+                String style = BarStyle.STYLES[i];
+                int left = Math.round(x + i % COLUMNS * (w + GAP)), top = y + TOP + i / COLUMNS * LINE;
+                boolean active = style.equals(current.style);
+                Draw.rounded(left - 1, top - 1, w + 2, LINE - 2, 3, active ? ACCENT : 0xFF2C3040);
+                Draw.rounded(left, top, w, LINE - 4, 2.5f, 0xFF1B1D26);
+                BarElement bar = new BarElement("choice." + style, 0.7f, BarStyle.standardColor(kind), null)
+                    .withStyle(current.example(style));
+                bar.draw(left + 2, top + (LINE - 4 - bar.getHeight()) / 2, (int) w - 4, 1);
+            }
+        }
+
+        @Override
+        boolean click(int mouseX, int width) {
+            int column = (int) (mouseX / (cellWidth(width) + GAP)), line = (mouseY - TOP + 1) / LINE;
+            int index = line * COLUMNS + column;
+            if (mouseY < TOP - 1 || mouseX < 0 || column >= COLUMNS || index >= BarStyle.STYLES.length) return false;
+            set(BarStyle.STYLES[index]);
             return true;
         }
     }
@@ -186,7 +239,7 @@ abstract class SettingRow {
         }
 
         private int read() {
-            int color = "borderColor1".equals(name) ? Config.borderColor1 : Config.borderColor2;
+            int color = Config.color(property().getString(), 0);
             if (color != known) {
                 known = color;
                 hsv = Draw.toHsv(color);
@@ -239,8 +292,25 @@ abstract class SettingRow {
             known = color;
             hsv = next;
             set(String.format(Locale.ROOT, "#%06X", color));
-            if (!"custom".equals(Config.borderMode)) Config.set(category, "borderMode", "custom");
+            useColors();
             return true;
+        }
+
+        /** Makes sure that the chosen colour can be seen. */
+        private void useColors() {
+            if (!Config.BARS.equals(category)) {
+                if (!"custom".equals(Config.borderMode)) Config.set(category, "borderMode", "custom");
+                return;
+            }
+            String mode = name.substring(0, name.indexOf('.')) + ".colors";
+            String now = Config.property(category, mode)
+                .getString();
+            boolean both = now.equals("gradient") || now.equals("level");
+            if (name.endsWith("2")) {
+                if (!both) Config.set(category, mode, "gradient");
+            } else if (!both && !now.equals("custom")) {
+                Config.set(category, mode, "custom");
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 package wailareborn;
 
 import java.io.File;
+import java.util.List;
 
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
@@ -9,6 +10,8 @@ public class Config {
 
     public static final String CLIENT = "client";
     public static final String SERVER = "server";
+    /** Settings of {@link BarStyle}. */
+    public static final String BARS = "bars";
 
     public static final String[] THEMES = { "dark", "vanilla", "light", "neon" };
     public static final String[] ROTATIONS = { "spin", "static" };
@@ -76,6 +79,27 @@ public class Config {
         read();
     }
 
+    /**
+     * Gives all other bars the look of this one.
+     *
+     * @param colors whether they get its colours too
+     */
+    public static void copyBar(String from, boolean colors) {
+        List<String> source = BarStyle.settings(from, true, colors);
+        for (String kind : BarStyle.kinds()) {
+            if (kind.equals(from)) continue;
+            List<String> names = BarStyle.settings(kind, true, colors);
+            for (int i = 0; i < names.size(); i++) {
+                property(BARS, names.get(i)).set(property(BARS, source.get(i)).getString());
+            }
+        }
+        read();
+    }
+
+    public static void resetBars() {
+        for (String kind : BarStyle.kinds()) reset(BARS, BarStyle.settings(kind, true, true));
+    }
+
     /** Puts the look and behaviour of the tooltip back to the defaults. Settings of the server stay. */
     public static void resetClient() {
         for (Property property : configuration.getCategory(CLIENT)
@@ -83,7 +107,7 @@ public class Config {
             // setToDefault() would not mark the file as changed.
             property.set(property.getDefault());
         }
-        read();
+        resetBars();
     }
 
     /** Puts single settings back to their defaults. */
@@ -96,7 +120,7 @@ public class Config {
     }
 
     /** @return RGB, or the fallback if the text is not like #12AB34 */
-    private static int color(String text, int fallback) {
+    public static int color(String text, int fallback) {
         try {
             return Integer.parseInt(text.replace("#", ""), 16) & 0xFFFFFF;
         } catch (NumberFormatException e) {
@@ -160,6 +184,8 @@ public class Config {
         extraReach = c.getFloat("extraReach", CLIENT, 0f, 0f, 32f, "Look further than you can reach, in blocks");
 
         hideWaila = c.getBoolean("hideWaila", CLIENT, true, "Hide the tooltip of the original Waila while ours is on");
+
+        BarStyle.read(c);
 
         sendInventories = c.getBoolean(
             "sendInventories",

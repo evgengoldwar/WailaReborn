@@ -134,6 +134,77 @@ public final class Draw {
         end();
     }
 
+    /** Rounded rectangle whose colours can change in any way from left to right. */
+    public static void columns(float x, float y, float w, float h, float r, Fill fill) {
+        if (w <= 0 || h <= 0) return;
+        r = Math.min(r, Math.min(w, h) / 2);
+        int middle = Math.max(1, (int) Math.ceil(w / 3));
+        float[] places = new float[(CORNER_STEPS + 1) * 2 + middle - 1];
+        for (int i = 0; i <= CORNER_STEPS; i++) {
+            float place = r * (1 - MathHelper.cos((float) Math.PI / 2 * i / CORNER_STEPS));
+            places[i] = place;
+            places[places.length - 1 - i] = w - place;
+        }
+        for (int i = 1; i < middle; i++) places[CORNER_STEPS + i] = r + (w - r * 2) * i / middle;
+        begin();
+        // The outer two bands make the edges smooth.
+        for (int band = 0; band < 3; band++) {
+            Tessellator t = Tessellator.instance;
+            t.startDrawing(GL11.GL_QUAD_STRIP);
+            for (float place : places) {
+                float cut = cut(Math.min(place, w - place), r), u = place / w;
+                int top = fill.at(u, 0), bottom = fill.at(u, 1);
+                float from = band == 0 ? cut - 0.4f : band == 1 ? cut : h - cut;
+                float to = band == 0 ? cut : band == 1 ? h - cut : h - cut + 0.4f;
+                color(t, band == 0 ? top & 0xFFFFFF : band == 1 ? top : bottom);
+                t.addVertex(x + place, y + from, 0);
+                color(t, band == 0 ? top : band == 1 ? bottom : bottom & 0xFFFFFF);
+                t.addVertex(x + place, y + to, 0);
+            }
+            t.draw();
+        }
+        end();
+    }
+
+    /** @return how much of a round corner is missing at the given distance from the edge */
+    private static float cut(float distance, float r) {
+        if (distance >= r) return 0;
+        float side = r - distance;
+        return r - (float) Math.sqrt(Math.max(0, r * r - side * side));
+    }
+
+    /**
+     * Slanted stripes inside a rounded rectangle.
+     *
+     * @param period distance between two stripes, which are half as wide
+     * @param offset how far they are moved to the right, 0..period
+     */
+    public static void stripes(float x, float y, float w, float h, float r, float period, float offset, int argb) {
+        if (w <= 0 || h <= 0) return;
+        r = Math.min(r, Math.min(w, h) / 2);
+        int lines = (int) Math.ceil(h * 2);
+        float line = h / lines;
+        begin();
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        color(t, argb);
+        for (int i = 0; i < lines; i++) {
+            float top = i * line, middle = top + line / 2;
+            float cut = cut(Math.min(middle, h - middle), r);
+            float slant = h - middle;
+            for (float start = offset - period * 2 - h; start < w; start += period) {
+                float left = Math.max(cut, start + slant), right = Math.min(w - cut, start + slant + period / 2);
+                if (left >= right) continue;
+                t.addVertex(x + left, y + top + line, 0);
+                t.addVertex(x + right, y + top + line, 0);
+                t.addVertex(x + right, y + top, 0);
+                t.addVertex(x + left, y + top, 0);
+            }
+        }
+        t.draw();
+        end();
+    }
+
     /** @return hue, saturation and brightness, all 0..1 */
     public static float[] toHsv(int rgb) {
         float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, b = (rgb & 255) / 255f;
@@ -211,6 +282,35 @@ public final class Draw {
             t.addVertexWithUV(x + left + width, y + height, 0, u1, v1);
             t.addVertexWithUV(x + left + width, y, 0, u1, v0);
             t.addVertexWithUV(x + left, y, 0, u0, v0);
+        }
+        t.draw();
+        GL11.glColor4f(1, 1, 1, 1);
+    }
+
+    /** Same with round corners, up to 16 high. */
+    public static void tiled(IIcon icon, float x, float y, float w, float h, float r, int rgb, float alpha) {
+        r = Math.min(r, Math.min(w, h) / 2);
+        GL11.glEnable(GL11.GL_BLEND);
+        OpenGlHelper.glBlendFunc(770, 771, 1, 0);
+        Tessellator t = Tessellator.instance;
+        t.startDrawingQuads();
+        color(t, (int) (alpha * 255) << 24 | rgb & 0xFFFFFF);
+        // In thin lines, of which those at the top and bottom are shorter.
+        int lines = (int) Math.ceil(h * 2);
+        float line = h / lines;
+        for (int i = 0; i < lines; i++) {
+            float top = i * line, middle = top + line / 2;
+            float cut = cut(Math.min(middle, h - middle), r);
+            double v0 = icon.getInterpolatedV(top), v1 = icon.getInterpolatedV(top + line);
+            for (float tile = 0; tile < w; tile += 16) {
+                float left = Math.max(cut, tile), right = Math.min(w - cut, tile + 16);
+                if (left >= right) continue;
+                double u0 = icon.getInterpolatedU(left - tile), u1 = icon.getInterpolatedU(right - tile);
+                t.addVertexWithUV(x + left, y + top + line, 0, u0, v1);
+                t.addVertexWithUV(x + right, y + top + line, 0, u1, v1);
+                t.addVertexWithUV(x + right, y + top, 0, u1, v0);
+                t.addVertexWithUV(x + left, y + top, 0, u0, v0);
+            }
         }
         t.draw();
         GL11.glColor4f(1, 1, 1, 1);
