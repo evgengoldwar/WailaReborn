@@ -41,4 +41,52 @@ dependencies {
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.9.38-GTNH:dev")
     // Also used at compile time, but only needed by the GregTech support.
     devOnlyNonPublishable("com.github.GTNewHorizons:GT5-Unofficial:5.09.55.105:dev")
+
+    // Mods that add something to Waila, to test that it shows up here. Turn them off in gradle.properties.
+    if (project.findProperty("testWailaMods") == "true") {
+        [
+            "ae2stuff:0.10.20-GTNH",
+            "ArchitectureCraft:1.13.1",
+            "BloodArsenal:1.6.1",
+            "BloodMagic:1.10.7",
+            "BuildCraft:7.2.2",
+            "BuildCraftCompat:7.2.0",
+            "Chisel:2.18.7-GTNH",
+            "Computronics:1.10.1-GTNH",
+            "CropsNH:2.1.3",
+            "EnderIO:2.11.6",
+            "EnderStorage:1.9.0",
+            "EnderZoo:1.4.0",
+            "FloodLights:1.6.0",
+            "ForestryMC:4.12.3",
+            "Gadomancy:1.6.1",
+            "gendustry:1.10.1-GTNH",
+            "Jabba:1.6.1",
+            "LittleTiles:1.7.16",
+            "MatterManipulator:0.2.14-GTNH",
+            "Natura:2.9.2",
+            "Nuclear-Control:2.8.2",
+            "OpenComputers:1.13.9-GTNH",
+            "OpenModularTurrets:2.5.0",
+            "ProjectRed:4.13.6-GTNH",
+            "Railcraft:9.18.2",
+            "RemoteIO:2.8.1",
+            "SpecialMobs:3.8.3",
+            "Steve-s-Factory-Manager:1.4.1-GTNH",
+            "StevesAddons:0.16.2",
+            "StorageDrawers:2.3.0-GTNH",
+            "ThaumicTinkerer:2.13.8",
+            "Thaumic_Exploration:1.6.0-GTNH",
+            "TinkersConstruct:1.15.10-GTNH",
+            "WailaHarvestability:1.4.0-GTNH",
+            "WAILAPlugins:0.8.1",
+            "WAWLA:1.4.1-GTNH"
+        ].each {
+            runtimeOnlyNonPublishable("com.github.GTNewHorizons:$it:dev") {
+                // Older copies of mods that are already here. The game does not start with two of them.
+                exclude group: "com.github.GTNewHorizons", module: "Applied-Energistics-2-Unofficial"
+                exclude group: "com.mod-buildcraft"
+            }
+        }
+    }
 }

@@ -40,6 +40,7 @@ public class VanillaBlockProvider implements IBlockProvider {
     }
 
     private static void state(BlockContext c, Tooltip tooltip) {
+        tooltip.row("redstone");
         Block block = c.block;
         int meta = c.meta;
         if (block instanceof BlockCrops || block instanceof BlockStem) {
@@ -58,19 +59,22 @@ public class VanillaBlockProvider implements IBlockProvider {
         } else if (block instanceof BlockRedstoneComparator) {
             tooltip.property(tr("mode"), tr((meta & 4) != 0 ? "subtract" : "compare"));
         } else if (block instanceof BlockCauldron) {
-            tooltip.bar("cauldron", meta / 3f, 0x3F76E4, meta + " / 3");
+            tooltip.row("fluids")
+                .bar("cauldron", meta / 3f, 0x3F76E4, meta + " / 3");
         }
         if (c.tile instanceof TileEntityMobSpawner) {
             String mob = ((TileEntityMobSpawner) c.tile).func_145881_a()
                 .getEntityNameToSpawn();
             String key = "entity." + mob + ".name";
             String name = I18n.format(key);
-            tooltip.property(tr("spawns"), name.equals(key) ? mob : name);
+            tooltip.row("spawner")
+                .property(tr("spawns"), name.equals(key) ? mob : name);
         }
     }
 
     private static void growth(Tooltip tooltip, float growth) {
         growth = Math.min(1, growth);
+        tooltip.row("growth");
         tooltip.bar(
             "growth",
             growth,
@@ -91,27 +95,33 @@ public class VanillaBlockProvider implements IBlockProvider {
                 ItemStack stack = stack(items.getCompoundTagAt(i));
                 if (stack != null) stacks.add(stack);
             }
-            tooltip.items(stacks);
+            tooltip.row("items")
+                .items(stacks);
             int used = data.getInteger("used"), size = data.getInteger("size");
             if (used == 0) {
                 // Below an energy bar it would be unclear what is empty.
-                if (size > 1 && !data.hasKey("gregtech")) tooltip.text(tr("empty"));
+                if (size > 1 && !data.hasKey("gregtech")) tooltip.row("slots")
+                    .text(tr("empty"));
             } else if (size > 9) {
-                tooltip.property(tr("slots"), used + " / " + size);
+                tooltip.row("slots")
+                    .property(tr("slots"), used + " / " + size);
             }
         }
 
         int brewing = data.getInteger("brewing");
         if (brewing > 0) {
-            tooltip.bar("brewing", 1 - (float) brewing / BREWING_TIME, 0xB65CFF, seconds(brewing));
+            tooltip.row("brewing")
+                .bar("brewing", 1 - (float) brewing / BREWING_TIME, 0xB65CFF, seconds(brewing));
         }
         if (data.hasKey("note")) {
             int note = data.getInteger("note");
-            tooltip.property(tr("note"), NOTES[Math.abs(note) % 12] + " (" + note + ")", 0xFFC857);
+            tooltip.row("music")
+                .property(tr("note"), NOTES[Math.abs(note) % 12] + " (" + note + ")", 0xFFC857);
         }
         if (data.hasKey("record")) {
             ItemStack record = stack(data.getCompoundTag("record"));
             if (record != null) {
+                tooltip.row("music");
                 tooltip.property(
                     tr("record"),
                     record.getItem() instanceof ItemRecord ? ((ItemRecord) record.getItem()).getRecordNameLocal()
@@ -128,12 +138,15 @@ public class VanillaBlockProvider implements IBlockProvider {
         }
         int cook = furnace.getInteger("cook"), burn = furnace.getInteger("burn"), fuel = furnace.getInteger("fuel");
         if (slots[0] != null || slots[1] != null || slots[2] != null) {
-            tooltip.add(new FurnaceElement(slots, (float) cook / COOKING_TIME));
+            tooltip.row("furnace")
+                .add(new FurnaceElement(slots, (float) cook / COOKING_TIME));
         }
         if (burn > 0) {
-            tooltip.bar("fuel", (float) burn / Math.max(1, fuel), 0xFF7A2F, tr("fuel") + ": " + seconds(burn));
+            tooltip.row("fuel")
+                .bar("fuel", (float) burn / Math.max(1, fuel), 0xFF7A2F, tr("fuel") + ": " + seconds(burn));
         } else if (slots[0] == null && slots[1] == null && slots[2] == null) {
-            tooltip.text(tr("empty"));
+            tooltip.row("furnace")
+                .text(tr("empty"));
         }
     }
 

@@ -1,6 +1,7 @@
 package wailareborn.compat;
 
 import net.minecraft.block.Block;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -10,11 +11,12 @@ import net.minecraft.util.Vec3;
 import net.minecraft.world.World;
 import net.minecraftforge.common.util.ForgeDirection;
 
+import mcp.mobius.waila.api.IWailaCommonAccessor;
 import mcp.mobius.waila.api.IWailaDataAccessor;
 import wailareborn.api.BlockContext;
 
 /** Describes the block we look at to code written for Waila. */
-final class WailaAccessor implements IWailaDataAccessor {
+final class WailaAccessor implements IWailaDataAccessor, IWailaCommonAccessor {
 
     private final BlockContext context;
     private final NBTTagCompound data;
@@ -57,6 +59,11 @@ final class WailaAccessor implements IWailaDataAccessor {
     @Override
     public TileEntity getTileEntity() {
         return context.tile;
+    }
+
+    @Override
+    public Entity getEntity() {
+        return null;
     }
 
     @Override

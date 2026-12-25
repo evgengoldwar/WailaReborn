@@ -32,7 +32,8 @@ public class VanillaEntityProvider implements IEntityProvider {
     public void append(Entity entity, NBTTagCompound data, Tooltip tooltip) {
         if (entity instanceof EntityItemFrame) {
             ItemStack item = ((EntityItemFrame) entity).getDisplayedItem();
-            if (item != null) tooltip.property(tr("item"), item.getDisplayName());
+            if (item != null) tooltip.row("frame")
+                .property(tr("item"), item.getDisplayName());
         }
         if (!(entity instanceof EntityLivingBase)) return;
         EntityLivingBase living = (EntityLivingBase) entity;
@@ -40,13 +41,16 @@ public class VanillaEntityProvider implements IEntityProvider {
         float health = Math.max(0, living.getHealth()), max = living.getMaxHealth();
         float part = max <= 0 ? 0 : Math.min(1, health / max);
         int color = part > 0.5f ? Draw.mix(0xF2C230, 0x4CC94A, part * 2 - 1) : Draw.mix(0xE5383B, 0xF2C230, part * 2);
-        tooltip.bar("health", part, color, number(health) + " / " + number(max));
+        tooltip.row("health")
+            .bar("health", part, color, number(health) + " / " + number(max));
 
         int armor = living.getTotalArmorValue();
-        if (armor > 0) tooltip.property(tr("armor"), Integer.toString(armor));
+        if (armor > 0) tooltip.row("armor")
+            .property(tr("armor"), Integer.toString(armor));
 
         if (entity instanceof EntityVillager) {
             int profession = ((EntityVillager) entity).getProfession();
+            tooltip.row("profession");
             tooltip.property(
                 tr("profession"),
                 profession >= 0 && profession < 5 ? tr("profession." + profession) : "#" + profession,
@@ -61,23 +65,28 @@ public class VanillaEntityProvider implements IEntityProvider {
             double blocks = -0.1817584952 * jump * jump * jump + 3.689713992 * jump * jump
                 + 2.128599134 * jump
                 - 0.343930367;
+            tooltip.row("horse");
             tooltip.property(tr("speed"), String.format("%.1f", speed) + " " + tr("blocksPerSecond"));
             tooltip.property(tr("jump"), String.format("%.1f", blocks) + " " + tr("blocks"));
         }
         if (entity instanceof EntityTameable && ((EntityTameable) entity).isTamed()
             || entity instanceof EntityHorse && ((EntityHorse) entity).isTame()) {
+            tooltip.row("owner");
             EntityLivingBase owner = entity instanceof EntityTameable ? ((EntityTameable) entity).getOwner() : null;
             if (owner != null) tooltip.property(tr("owner"), owner.getCommandSenderName());
             else tooltip.text(tr("tamed"));
         }
-        if (entity instanceof EntityAgeable && living.isChild()) tooltip.text(tr("baby"));
+        if (entity instanceof EntityAgeable && living.isChild()) tooltip.row("baby")
+            .text(tr("baby"));
 
         List<ItemStack> equipment = new ArrayList<>();
         for (int slot = 0; slot < 5; slot++) {
             ItemStack stack = living.getEquipmentInSlot(slot == 0 ? 0 : 5 - slot);
             if (stack != null && stack.getItem() != null) equipment.add(stack);
         }
-        tooltip.items(equipment);
+        tooltip.row("equipment")
+            .items(equipment);
+        tooltip.row("effects");
 
         NBTTagList effects = data.getTagList("effects", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < effects.tagCount(); i++) {

@@ -8,21 +8,23 @@ import wailareborn.client.provider.FluidProvider;
 import wailareborn.client.provider.GregTechProvider;
 import wailareborn.client.provider.VanillaBlockProvider;
 import wailareborn.client.provider.VanillaEntityProvider;
-import wailareborn.compat.GregTechWailaProvider;
+import wailareborn.compat.WailaProvider;
 
 public class ClientProxy extends CommonProxy {
 
     @Override
     public void init(FMLInitializationEvent event) {
         super.init(event);
-        // In the order of the rows: fluids, energy and progress, then the items.
+        // In the order of the rows: fluids, energy and progress, the items, then other mods.
         WailaRebornApi.registerBlockProvider(new FluidProvider());
         WailaRebornApi.registerBlockProvider(new GregTechProvider());
-        if (Loader.isModLoaded("gregtech") && Loader.isModLoaded("Waila")) {
-            WailaRebornApi.registerBlockProvider(new GregTechWailaProvider());
-        }
         WailaRebornApi.registerBlockProvider(new VanillaBlockProvider());
         WailaRebornApi.registerEntityProvider(new VanillaEntityProvider());
+        if (Loader.isModLoaded("Waila")) {
+            WailaProvider waila = new WailaProvider();
+            WailaRebornApi.registerBlockProvider(waila);
+            WailaRebornApi.registerEntityProvider(waila);
+        }
         ClientHandler.register();
     }
 }

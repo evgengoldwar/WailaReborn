@@ -7,7 +7,8 @@ Tooltip for Minecraft 1.7.10 (Forge) that shows what you are looking at, in the 
 - Contents of chests, furnace and brewing progress, fluid tanks, crop growth, redstone state
 - GregTech: stored energy and recipe progress
 - Tool needed to harvest the block and mining progress
-- Everything GregTech multiblocks and hatches add to Waila: mode, parallels, efficiency, outputs (needs Waila installed)
+- Everything other mods add to Waila (needs Waila installed)
+- Every row can be hidden or moved behind `Shift`, with a search that finds the rows of all installed mods
 - Four themes (`dark`, `vanilla`, `light`, `neon`), smooth animations, English and Russian
 
 `Numpad 0` opens the settings, where the tooltip can be dragged into place and every change is visible at once. `Numpad 1` shows or hides the tooltip.
@@ -28,6 +29,7 @@ WailaRebornApi.registerTileDataProvider((tile, player, data) -> {
 WailaRebornApi.registerBlockProvider((context, tooltip) -> { // client only
     if (context.tile instanceof MyMachine) {
         int energy = context.serverData.getInteger("energy");
+        tooltip.row("mymod:energy"); // players can hide each named row
         tooltip.bar("energy", energy / 10000f, 0xFF3030, energy + " RF");
     }
 });

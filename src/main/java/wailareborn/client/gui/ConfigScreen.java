@@ -35,13 +35,10 @@ public class ConfigScreen extends GuiScreen {
     private ScaledResolution resolution;
 
     private int panelX, panelWidth;
-    private int scroll;
+    private final ScrollBar scrollBar = new ScrollBar();
     /** Row whose slider is held. */
     private SettingRow held;
     private boolean dragging;
-    /** The scroll bar is held, and where, relative to its top. */
-    private boolean scrolling;
-    private float grabBar;
     /** Where the tooltip was grabbed, relative to its corner. */
     private float grabX, grabY;
     private boolean snappedX, snappedY;
@@ -62,8 +59,9 @@ public class ConfigScreen extends GuiScreen {
         rows.add(new SettingRow.Toggle(client, "showFluids"));
         rows.add(new SettingRow.Toggle(client, "showHarvest"));
         rows.add(new SettingRow.Toggle(client, "showBreakProgress"));
-        rows.add(new SettingRow.Toggle(client, "showMachineInfo"));
+        rows.add(new SettingRow.Toggle(client, "showModInfo"));
         rows.add(new SettingRow.Toggle(client, "showModName"));
+        rows.add(new SettingRow.Link("rows", () -> mc.displayGuiScreen(new RowsScreen(this))));
         rows.add(new SettingRow.Title("position"));
         rows.add(new SettingRow.Slider(client, "anchorX", 0.01, "%.0f%%", 100));
         rows.add(new SettingRow.Slider(client, "anchorY", 0.01, "%.0f%%", 100));
@@ -80,7 +78,8 @@ public class ConfigScreen extends GuiScreen {
         resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
         panelWidth = Math.min(176, width / 2);
         panelX = panelOnRight ? width - panelWidth : 0;
-        scrollBy(0);
+        placeScrollBar();
+        held = null;
         // For holding the arrow keys.
         Keyboard.enableRepeatEvents(true);
         preview.update();
@@ -158,9 +157,10 @@ public class ConfigScreen extends GuiScreen {
                 preview.isAvailable(example));
         }
 
-        SettingRow hovered = scrolling || overScrollBar(mouseX, mouseY) ? null : rowAt(mouseX, mouseY);
+        placeScrollBar();
+        SettingRow hovered = scrollBar.isHeld() || scrollBar.over(mouseX, mouseY) ? null : rowAt(mouseX, mouseY);
         ModelRenderer.clip(resolution, panelX, HEADER, panelWidth, listHeight());
-        int y = HEADER - scroll;
+        int y = HEADER - scrollBar.offset();
         for (SettingRow row : rows) {
             if (y + row.height > HEADER && y < HEADER + listHeight()) {
                 row.draw(fontRendererObj, x, y, w, row == hovered || row == held);
@@ -168,12 +168,7 @@ public class ConfigScreen extends GuiScreen {
             y += row.height;
         }
         ModelRenderer.endClip();
-        if (maxScroll() > 0) {
-            boolean active = scrolling || overScrollBar(mouseX, mouseY);
-            int left = panelX + panelWidth - 6;
-            Draw.rounded(left, HEADER, 4, listHeight(), 2, 0x30FFFFFF);
-            Draw.rounded(left, barTop(), 4, barHeight(), 2, active ? 0xFFFFFFFF : 0x90FFFFFF);
-        }
+        scrollBar.draw(mouseX, mouseY);
 
         int half = (w - 4) / 2;
         button(I18n.format("wailareborn.gui.reset"), x, height - 19, half, mouseX, mouseY, false, true);
@@ -205,18 +200,13 @@ public class ConfigScreen extends GuiScreen {
     }
 
     private void button(String text, int x, int y, int w, int mouseX, int mouseY, boolean active, boolean enabled) {
-        boolean hovered = enabled && over(x, y, w, mouseX, mouseY);
-        int color = active ? 0xFF4A62C0 : 0xFF2C3040;
-        if (hovered) color = Draw.mix(color, 0xFFFFFFFF, 0.15f);
-        Draw.rounded(x, y, w, 15, 3, color);
-        text = fontRendererObj.trimStringToWidth(text, w - 4);
-        drawCenteredString(fontRendererObj, text, x + w / 2, y + 4, enabled ? 0xFFFFFFFF : 0xFF5C6275);
+        Widgets.button(fontRendererObj, text, x, y, w, mouseX, mouseY, active, enabled);
     }
 
     // Layout
 
     private static boolean over(int x, int y, int w, int mouseX, int mouseY) {
-        return mouseX >= x && mouseX < x + w && mouseY >= y && mouseY < y + 15;
+        return Widgets.over(x, y, w, mouseX, mouseY);
     }
 
     private boolean inPanel(int mouseX) {
@@ -235,42 +225,15 @@ public class ConfigScreen extends GuiScreen {
         return height - HEADER - FOOTER;
     }
 
-    private int maxScroll() {
+    private void placeScrollBar() {
         int total = 4;
         for (SettingRow row : rows) total += row.height;
-        return Math.max(0, total - listHeight());
-    }
-
-    private void scrollBy(int amount) {
-        scroll = Math.max(0, Math.min(maxScroll(), scroll + amount));
-    }
-
-    private float barHeight() {
-        return Math.max(16, (float) listHeight() * listHeight() / (listHeight() + maxScroll()));
-    }
-
-    private float barTop() {
-        return HEADER + (listHeight() - barHeight()) * scroll / Math.max(1, maxScroll());
-    }
-
-    /** Covers the whole strip next to the rows, since the bar itself is too thin to hit. */
-    private boolean overScrollBar(int mouseX, int mouseY) {
-        return maxScroll() > 0 && mouseX >= panelX + panelWidth - PADDING
-            && mouseX < panelX + panelWidth
-            && mouseY >= HEADER
-            && mouseY < HEADER + listHeight();
-    }
-
-    private void dragScrollBar(float mouseY) {
-        float free = listHeight() - barHeight();
-        if (free <= 0) return;
-        scroll = Math.round((mouseY - grabBar - HEADER) / free * maxScroll());
-        scrollBy(0);
+        scrollBar.place(panelX + panelWidth, HEADER, listHeight(), total);
     }
 
     private SettingRow rowAt(int mouseX, int mouseY) {
         if (!inPanel(mouseX) || mouseY < HEADER || mouseY >= HEADER + listHeight()) return null;
-        int y = HEADER - scroll;
+        int y = HEADER - scrollBar.offset();
         for (SettingRow row : rows) {
             if (mouseY >= y && mouseY < y + row.height) return row;
             y += row.height;
@@ -314,13 +277,8 @@ public class ConfigScreen extends GuiScreen {
             mc.displayGuiScreen(parent);
             return;
         }
-        if (overScrollBar(mouseX, mouseY)) {
-            scrolling = true;
-            boolean onBar = mouseY >= barTop() && mouseY < barTop() + barHeight();
-            // A click beside the bar brings its middle to the mouse.
-            float exactY = exactY(Mouse.getEventY());
-            grabBar = onBar ? exactY - barTop() : barHeight() / 2;
-            dragScrollBar(exactY);
+        if (scrollBar.over(mouseX, mouseY)) {
+            scrollBar.grab(exactY(Mouse.getEventY()));
             return;
         }
         SettingRow row = rowAt(mouseX, mouseY);
@@ -359,8 +317,8 @@ public class ConfigScreen extends GuiScreen {
         if (!Mouse.isButtonDown(0)) return;
         if (dragging) {
             moveTo(exactX(Mouse.getX()) - grabX, exactY(Mouse.getY()) - grabY, !isShiftKeyDown());
-        } else if (scrolling) {
-            dragScrollBar(exactY(Mouse.getY()));
+        } else if (scrollBar.isHeld()) {
+            scrollBar.drag(exactY(Mouse.getY()));
         } else if (held != null) {
             held.drag(mouseX - panelX - PADDING, panelWidth - PADDING * 2);
         }
@@ -379,7 +337,7 @@ public class ConfigScreen extends GuiScreen {
     protected void mouseMovedOrUp(int mouseX, int mouseY, int button) {
         if (button != 0) return;
         dragging = false;
-        scrolling = false;
+        scrollBar.release();
         snappedX = snappedY = false;
         held = null;
     }
@@ -403,7 +361,7 @@ public class ConfigScreen extends GuiScreen {
         int mouseX = Mouse.getEventX() * width / mc.displayWidth;
         int mouseY = height - Mouse.getEventY() * height / mc.displayHeight - 1;
         if (!dragging && inPanel(mouseX)) {
-            scrollBy(wheel > 0 ? -16 : 16);
+            scrollBar.by(wheel > 0 ? -16 : 16);
         } else if (dragging || preview.contains(mouseX, mouseY)) {
             float scale = Math.max(0.5f, Math.min(3f, Config.scale + (wheel > 0 ? 0.05f : -0.05f)));
             Config.set(Config.CLIENT, "scale", String.format(Locale.ROOT, "%.2f", scale));

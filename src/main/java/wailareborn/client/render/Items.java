@@ -46,6 +46,21 @@ public final class Items {
         }
     }
 
+    /** Runs drawing code of another mod at a position and cleans up after it. */
+    public static void guarded(String source, float x, float y, Runnable drawing) {
+        GlGuard guard = new GlGuard();
+        GL11.glPushMatrix();
+        GL11.glTranslatef(x, y, 0);
+        try {
+            drawing.run();
+        } catch (Exception | LinkageError e) {
+            Errors.report(source, e);
+            GlGuard.resetTessellator();
+        } finally {
+            guard.restore();
+        }
+    }
+
     /** Half the usual size, like in the terminals of Applied Energistics, so that large numbers fit into a slot. */
     private static void smallCount(FontRenderer font, String text) {
         GL11.glDisable(GL11.GL_LIGHTING);

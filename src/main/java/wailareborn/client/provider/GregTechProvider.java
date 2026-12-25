@@ -31,7 +31,8 @@ public class GregTechProvider implements IBlockProvider {
             // Steam is not here, steam machines already show it as a fluid.
             boolean exact = capacity < 100000;
             String label = (exact ? stored + " / " + capacity : compact(stored) + " / " + compact(capacity)) + " EU";
-            tooltip.add(new BarElement("eu", (float) ((double) stored / capacity), 0xE8B923, label).withoutTrail());
+            tooltip.row("energy")
+                .add(new BarElement("eu", (float) ((double) stored / capacity), 0xE8B923, label).withoutTrail());
         }
 
         int max = data.getInteger("maxProgress");
@@ -42,7 +43,8 @@ public class GregTechProvider implements IBlockProvider {
                 + seconds(progress)
                 + " / "
                 + I18n.format("wailareborn.seconds", seconds(max));
-            tooltip.add(new BarElement("recipe", (float) progress / max, 0x3FA9F5, label).withoutTrail());
+            tooltip.row("recipe")
+                .add(new BarElement("recipe", (float) progress / max, 0x3FA9F5, label).withoutTrail());
         }
 
         if (showsSlots(context.serverData)) {
@@ -55,7 +57,8 @@ public class GregTechProvider implements IBlockProvider {
             if (power != null) extras.add(power);
             if (inputs.length + outputs.length + extras.size() > 0) {
                 float part = progress > 0 ? (float) progress / max : 0;
-                tooltip.add(new MachineElement(extras, power, inputs, outputs, part));
+                tooltip.row("machine")
+                    .add(new MachineElement(extras, power, inputs, outputs, part));
             }
         }
     }

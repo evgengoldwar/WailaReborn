@@ -29,6 +29,9 @@ public final class ClientHandler {
     /** Waila already uses numpad 0 and 1, and only one binding per key works. */
     private static final boolean WAILA = Loader.isModLoaded("Waila");
 
+    /** For the settings, which can show what the player looked at before opening them. */
+    static Target lastSeen;
+
     private final KeyBinding openConfig = new KeyBinding(
         "key.wailareborn.config",
         WAILA ? Keyboard.KEY_NUMPAD8 : Keyboard.KEY_NUMPAD0,
@@ -59,12 +62,14 @@ public final class ClientHandler {
     public void onTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getMinecraft();
+        Rows.tick();
         if (mc.theWorld == null || mc.thePlayer == null || mc.playerController == null || !Config.enabled) {
             overlay.setTarget(null);
             return;
         }
         Target target = Target.of(RayTrace.trace());
         overlay.setTarget(target);
+        if (target != null && mc.currentScreen == null) lastSeen = target;
         request(target == null ? null : target.request);
     }
 
@@ -109,5 +114,7 @@ public final class ClientHandler {
     @SubscribeEvent
     public void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         RemoteData.reset();
+        lastSeen = null;
+        Rows.save();
     }
 }

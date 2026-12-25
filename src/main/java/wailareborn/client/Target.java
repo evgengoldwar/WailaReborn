@@ -101,23 +101,39 @@ final class Target {
             request == null ? new NBTTagCompound() : RemoteData.get(request));
         for (IBlockProvider provider : WailaRebornApi.BLOCK_PROVIDERS) {
             try {
+                name(provider);
                 provider.append(context, tooltip);
             } catch (Exception | LinkageError e) {
                 Errors.report(provider.getClass() + " for " + block.getUnlocalizedName(), e);
             }
         }
         if (Minecraft.getMinecraft().gameSettings.advancedItemTooltips) {
-            tooltip.text(EnumChatFormatting.DARK_GRAY + Block.blockRegistry.getNameForObject(block) + ":" + meta);
+            tooltip.row("registry")
+                .text(EnumChatFormatting.DARK_GRAY + Block.blockRegistry.getNameForObject(block) + ":" + meta);
         }
     }
 
-    /** Example for the settings. The rows of the tooltip are up to the caller. */
-    private Target(Block block, int meta, ItemStack stack) {
+    /** For providers of other mods that do not name their rows. Ours always do. */
+    private void name(Object provider) {
+        Class<?> type = provider.getClass();
+        String id = "api:" + type.getName();
+        tooltip.row(id);
+        if (type.getName()
+            .startsWith("wailareborn.")) return;
+        Rows.learn(id, Rows.modOf(type), type.getSimpleName(), type.getSimpleName(), Rows.Mode.SHOW);
+    }
+
+    /**
+     * Example for the settings. The rows of the tooltip are up to the caller.
+     *
+     * @param title null for the name of the block
+     */
+    private Target(Block block, int meta, ItemStack stack, String title) {
         this.stack = stack;
         entity = null;
         blocks = new IsolatedBlocks(block, meta);
-        key = "example" + Block.getIdFromBlock(block);
-        title = blockName(block, stack);
+        this.title = title == null ? blockName(block, stack) : title;
+        key = "example" + Block.getIdFromBlock(block) + this.title;
         look = key;
         modName = blockMod(block);
         accent = blockAccent(block, meta, stack);
@@ -127,7 +143,11 @@ final class Target {
     }
 
     static Target example(Block block, int meta, ItemStack stack) {
-        return new Target(block, meta, stack);
+        return new Target(block, meta, stack, null);
+    }
+
+    static Target example(Block block, String title) {
+        return new Target(block, 0, null, title);
     }
 
     static Target example(Entity entity) {
@@ -147,10 +167,11 @@ final class Target {
             + title;
         modName = entityMod(entity);
         accent = entityAccent(entity);
-        request = entity instanceof EntityLivingBase ? RequestMessage.entity(entity.getEntityId()) : null;
+        request = RequestMessage.entity(entity.getEntityId());
         for (IEntityProvider provider : WailaRebornApi.ENTITY_PROVIDERS) {
             try {
-                provider.append(entity, request == null ? new NBTTagCompound() : RemoteData.get(request), tooltip);
+                name(provider);
+                provider.append(entity, RemoteData.get(request), tooltip);
             } catch (Exception | LinkageError e) {
                 Errors.report(provider.getClass() + " for " + entity.getClass(), e);
             }

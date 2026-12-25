@@ -15,7 +15,7 @@ public class LineElement extends Element {
 
     private static final int ICON = 10;
 
-    /** Strings and item stacks from left to right. */
+    /** Strings, item stacks and other elements from left to right. */
     private final List<Object> parts = new ArrayList<>();
 
     public LineElement text(String text) {
@@ -28,6 +28,11 @@ public class LineElement extends Element {
         return this;
     }
 
+    public LineElement part(Element element) {
+        parts.add(element);
+        return this;
+    }
+
     @Override
     public int getWidth() {
         int width = 0;
@@ -37,7 +42,11 @@ public class LineElement extends Element {
 
     @Override
     public int getHeight() {
-        return 10;
+        int height = 10;
+        for (Object part : parts) {
+            if (part instanceof Element) height = Math.max(height, ((Element) part).getHeight());
+        }
+        return height;
     }
 
     @Override
@@ -46,6 +55,8 @@ public class LineElement extends Element {
             if (part instanceof ItemStack) {
                 // Icons cannot be made transparent, so they disappear halfway through the fade.
                 if (alpha > 0.5f) Items.draw((ItemStack) part, x, y + 0.5f, 8, 1);
+            } else if (part instanceof Element) {
+                ((Element) part).draw(x, y, width(part), alpha);
             } else {
                 Draw.text((String) part, x, y + 1, Theme.current().text, alpha);
             }
@@ -54,6 +65,7 @@ public class LineElement extends Element {
     }
 
     private static int width(Object part) {
+        if (part instanceof Element) return ((Element) part).getWidth();
         return part instanceof ItemStack ? ICON
             : Draw.font()
                 .getStringWidth((String) part);

@@ -85,6 +85,30 @@ abstract class SettingRow {
         }
     }
 
+    /** Opens another screen. */
+    static final class Link extends SettingRow {
+
+        private final Runnable action;
+
+        Link(String name, Runnable action) {
+            super(null, name, 22);
+            this.action = action;
+        }
+
+        @Override
+        void draw(FontRenderer font, int x, int y, int width, boolean hovered) {
+            Draw.rounded(x, y + 3, width, 16, 3, hovered ? 0xFF5A74DC : 0xFF4A62C0);
+            String text = font.trimStringToWidth(label(), width - 8);
+            font.drawStringWithShadow(text, x + (width - font.getStringWidth(text)) / 2, y + 7, 0xFFFFFFFF);
+        }
+
+        @Override
+        boolean click(int mouseX, int width) {
+            action.run();
+            return false;
+        }
+    }
+
     static final class Toggle extends SettingRow {
 
         private static final int KNOB = 20;

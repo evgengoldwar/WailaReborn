@@ -46,8 +46,18 @@ final class Overlay {
     /** Place of the panel at full size, and how far it can move on the screen. */
     private float left, top, freeX, freeY, marginTop;
 
+    /** Middle of the panel, if it is not where the settings say. */
+    private float middleX, middleY;
+    private boolean fixed;
+
     Overlay(boolean preview) {
         this.preview = preview;
+    }
+
+    void fixAt(float x, float y) {
+        middleX = x;
+        middleY = y;
+        fixed = true;
     }
 
     boolean isVisible() {
@@ -204,6 +214,10 @@ final class Overlay {
         freeY = resolution.getScaledHeight() - getHeight() - marginTop - MARGIN;
         left = MARGIN + freeX * Config.anchorX;
         top = marginTop + freeY * Config.anchorY;
+        if (fixed) {
+            left = middleX - getWidth() / 2;
+            top = Math.max(MARGIN, middleY - getHeight() / 2);
+        }
     }
 
     private void panel(Theme theme, float alpha) {
