@@ -39,6 +39,9 @@ public class ConfigScreen extends GuiScreen {
     /** Row whose slider is held. */
     private SettingRow held;
     private boolean dragging;
+    /** The scroll bar is held, and where, relative to its top. */
+    private boolean scrolling;
+    private float grabBar;
     /** Where the tooltip was grabbed, relative to its corner. */
     private float grabX, grabY;
     private boolean snappedX, snappedY;
@@ -153,7 +156,7 @@ public class ConfigScreen extends GuiScreen {
                 preview.isAvailable(example));
         }
 
-        SettingRow hovered = rowAt(mouseX, mouseY);
+        SettingRow hovered = scrolling || overScrollBar(mouseX, mouseY) ? null : rowAt(mouseX, mouseY);
         ModelRenderer.clip(resolution, panelX, HEADER, panelWidth, listHeight());
         int y = HEADER - scroll;
         for (SettingRow row : rows) {
@@ -164,9 +167,10 @@ public class ConfigScreen extends GuiScreen {
         }
         ModelRenderer.endClip();
         if (maxScroll() > 0) {
-            float bar = Math.max(12, (float) listHeight() * listHeight() / (listHeight() + maxScroll()));
-            float barY = HEADER + (listHeight() - bar) * scroll / maxScroll();
-            Draw.rounded(panelX + panelWidth - 5, barY, 2, bar, 1, 0x80FFFFFF);
+            boolean active = scrolling || overScrollBar(mouseX, mouseY);
+            int left = panelX + panelWidth - 6;
+            Draw.rounded(left, HEADER, 4, listHeight(), 2, 0x30FFFFFF);
+            Draw.rounded(left, barTop(), 4, barHeight(), 2, active ? 0xFFFFFFFF : 0x90FFFFFF);
         }
 
         int half = (w - 4) / 2;
@@ -239,6 +243,29 @@ public class ConfigScreen extends GuiScreen {
         scroll = Math.max(0, Math.min(maxScroll(), scroll + amount));
     }
 
+    private float barHeight() {
+        return Math.max(16, (float) listHeight() * listHeight() / (listHeight() + maxScroll()));
+    }
+
+    private float barTop() {
+        return HEADER + (listHeight() - barHeight()) * scroll / Math.max(1, maxScroll());
+    }
+
+    /** Covers the whole strip next to the rows, since the bar itself is too thin to hit. */
+    private boolean overScrollBar(int mouseX, int mouseY) {
+        return maxScroll() > 0 && mouseX >= panelX + panelWidth - PADDING
+            && mouseX < panelX + panelWidth
+            && mouseY >= HEADER
+            && mouseY < HEADER + listHeight();
+    }
+
+    private void dragScrollBar(int mouseY) {
+        float free = listHeight() - barHeight();
+        if (free <= 0) return;
+        scroll = Math.round((mouseY - grabBar - HEADER) / free * maxScroll());
+        scrollBy(0);
+    }
+
     private SettingRow rowAt(int mouseX, int mouseY) {
         if (!inPanel(mouseX) || mouseY < HEADER || mouseY >= HEADER + listHeight()) return null;
         int y = HEADER - scroll;
@@ -285,6 +312,14 @@ public class ConfigScreen extends GuiScreen {
             mc.displayGuiScreen(parent);
             return;
         }
+        if (overScrollBar(mouseX, mouseY)) {
+            scrolling = true;
+            boolean onBar = mouseY >= barTop() && mouseY < barTop() + barHeight();
+            // A click beside the bar brings its middle to the mouse.
+            grabBar = onBar ? mouseY - barTop() : barHeight() / 2;
+            dragScrollBar(mouseY);
+            return;
+        }
         SettingRow row = rowAt(mouseX, mouseY);
         if (row == null) return;
         held = row;
@@ -316,6 +351,8 @@ public class ConfigScreen extends GuiScreen {
     protected void mouseClickMove(int mouseX, int mouseY, int button, long time) {
         if (dragging) {
             moveTo(mouseX - grabX, mouseY - grabY, !isShiftKeyDown());
+        } else if (scrolling) {
+            dragScrollBar(mouseY);
         } else if (held != null && held.drag(mouseX - panelX - PADDING, panelWidth - PADDING * 2)) {
             preview.update();
         }
@@ -325,6 +362,7 @@ public class ConfigScreen extends GuiScreen {
     protected void mouseMovedOrUp(int mouseX, int mouseY, int button) {
         if (button != 0) return;
         dragging = false;
+        scrolling = false;
         snappedX = snappedY = false;
         held = null;
     }
