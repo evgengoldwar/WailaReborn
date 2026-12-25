@@ -38,7 +38,9 @@ public class GregTechData implements ITileDataProvider {
         }
         // Other blocks use the progress for their charge, temperature or number of items.
         if (machine instanceof MTEBasicMachine) {
-            progress(tag, ((MTEBasicMachine) machine).mProgresstime, ((MTEBasicMachine) machine).mMaxProgresstime);
+            MTEBasicMachine basic = (MTEBasicMachine) machine;
+            // Set while the machine is out of energy and the recipe stands still.
+            if (!basic.mStuttering) progress(tag, basic.mProgresstime, basic.mMaxProgresstime);
         } else if (machine instanceof MTEMultiBlockBase || machine instanceof MTEBrickedBlastFurnace) {
             progress(tag, base.getProgress(), base.getMaxProgress());
         }
@@ -46,7 +48,8 @@ public class GregTechData implements ITileDataProvider {
     }
 
     private static void progress(NBTTagCompound tag, int progress, int max) {
-        if (max <= 0) return;
+        // Losing power sets the progress to -100, which is a delay before the recipe starts over.
+        if (max <= 0 || progress < 0) return;
         tag.setInteger("progress", progress);
         tag.setInteger("maxProgress", max);
     }
