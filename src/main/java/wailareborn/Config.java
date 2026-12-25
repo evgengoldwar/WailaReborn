@@ -37,10 +37,36 @@ public class Config {
 
     public static void synchronizeConfiguration(File configFile) {
         configuration = new Configuration(configFile);
-        load();
+        read();
+        save();
     }
 
-    public static void load() {
+    public static Property property(String category, String name) {
+        return configuration.getCategory(category)
+            .get(name);
+    }
+
+    /** Applies the value at once. Call {@link #save()} to keep it. */
+    public static void set(String category, String name, String value) {
+        property(category, name).set(value);
+        read();
+    }
+
+    /** Puts the look and behaviour of the tooltip back to the defaults. Settings of the server stay. */
+    public static void resetClient() {
+        for (Property property : configuration.getCategory(CLIENT)
+            .values()) {
+            // setToDefault() would not mark the file as changed.
+            property.set(property.getDefault());
+        }
+        read();
+    }
+
+    public static void save() {
+        if (configuration.hasChanged()) configuration.save();
+    }
+
+    private static void read() {
         Configuration c = configuration;
         enabled = c.getBoolean("enabled", CLIENT, true, "Show the tooltip");
         theme = c.getString("theme", CLIENT, "dark", "Look of the tooltip", THEMES);
@@ -73,10 +99,6 @@ public class Config {
                 .values()) {
                 property.setLanguageKey("wailareborn.config." + property.getName());
             }
-        }
-
-        if (c.hasChanged()) {
-            c.save();
         }
     }
 }

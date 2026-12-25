@@ -23,6 +23,11 @@ final class Overlay {
     private static final int TOOL_WIDTH = 22;
     /** Ticks to wait for the data of a target that looks like the previous one. */
     private static final int MAX_WAIT = 5;
+    /** Leaves room for the shadow at the edge of the screen. */
+    private static final int MARGIN = 4;
+
+    /** Shown in the settings instead of the game. */
+    private final boolean preview;
 
     /** What is looked at now, or null. */
     private Target target;
@@ -37,8 +42,43 @@ final class Overlay {
     private int accent;
     private float mining;
 
-    Target getTarget() {
-        return target;
+    private String title;
+    private int textWidth, textHeight;
+    /** Place of the panel at full size, and how far it can move on the screen. */
+    private float left, top, freeX, freeY, marginTop;
+
+    Overlay(boolean preview) {
+        this.preview = preview;
+    }
+
+    boolean isVisible() {
+        return shown != null;
+    }
+
+    float getLeft() {
+        return left;
+    }
+
+    float getTop() {
+        return top;
+    }
+
+    float getWidth() {
+        return width * Config.scale;
+    }
+
+    float getHeight() {
+        return height * Config.scale;
+    }
+
+    /** Value of {@link Config#anchorX} that puts the panel at the given position. */
+    float anchorX(float left) {
+        return freeX <= 0 ? 0.5f : MathHelper.clamp_float((left - MARGIN) / freeX, 0, 1);
+    }
+
+    /** Value of {@link Config#anchorY} that puts the panel at the given position. */
+    float anchorY(float top) {
+        return freeY <= 0 ? 0 : MathHelper.clamp_float((top - marginTop) / freeY, 0, 1);
     }
 
     void setTarget(Target next) {
@@ -84,42 +124,13 @@ final class Overlay {
         appear = Animation.approach(appear, 1, 9);
         accent = Draw.mix(accent, t.accent, Config.animations ? Math.min(1, Animation.delta() * 12) : 1);
 
-        String title = trim(t.title);
-        int titleWidth = Draw.font()
-            .getStringWidth(title);
-        int textWidth = titleWidth + (t.tool == null ? 0 : TOOL_WIDTH + 4);
-        int textHeight = t.tool == null ? 10 : 12;
-        for (Element element : t.tooltip.getElements()) {
-            textWidth = Math.max(textWidth, element.getWidth());
-            textHeight += element.getHeight();
-        }
-        if (Config.showModName) {
-            textWidth = Math.max(
-                textWidth,
-                Draw.font()
-                    .getStringWidth(t.modName));
-            textHeight += 10;
-        }
-
+        layout(t, resolution);
         int model = Config.showModel ? Config.modelSize : 0;
-        float targetWidth = textWidth + PADDING * 2 + (model == 0 ? 0 : model + GAP);
-        float targetHeight = Math.max(textHeight, model) + PADDING * 2;
-        if (width == 0) {
-            width = targetWidth;
-            height = targetHeight;
-        }
-        width = Animation.approach(width, targetWidth, 18);
-        height = Animation.approach(height, targetHeight, 18);
-
         float alpha = visibility;
         float scale = Config.scale * (0.9f + 0.1f * visibility);
-        // Leaves room for the shadow at the edge of the screen.
-        float marginX = 4, marginTop = 4;
-        if (BossStatus.bossName != null && BossStatus.statusBarTime > 0 && Config.anchorY < 0.15f) marginTop += 20;
-        float freeX = resolution.getScaledWidth() - width * Config.scale - marginX * 2;
-        float freeY = resolution.getScaledHeight() - height * Config.scale - marginTop - 4;
-        float left = marginX + freeX * Config.anchorX + width * (Config.scale - scale) / 2;
-        float top = marginTop + freeY * Config.anchorY + height * (Config.scale - scale) / 2;
+        // The panel grows from its middle.
+        float left = this.left + width * (Config.scale - scale) / 2;
+        float top = this.top + height * (Config.scale - scale) / 2;
 
         GL11.glPushMatrix();
         GL11.glPushAttrib(GL11.GL_ENABLE_BIT | GL11.GL_COLOR_BUFFER_BIT | GL11.GL_DEPTH_BUFFER_BIT);
@@ -155,6 +166,45 @@ final class Overlay {
             GL11.glPopMatrix();
             GL11.glColor4f(1, 1, 1, 1);
         }
+    }
+
+    /** Measures the panel and finds its place. Has to be called once per frame. */
+    void layout(Target t, ScaledResolution resolution) {
+        title = trim(t.title);
+        textWidth = Draw.font()
+            .getStringWidth(title) + (t.tool == null ? 0 : TOOL_WIDTH + 4);
+        textHeight = t.tool == null ? 10 : 12;
+        for (Element element : t.tooltip.getElements()) {
+            textWidth = Math.max(textWidth, element.getWidth());
+            textHeight += element.getHeight();
+        }
+        if (Config.showModName) {
+            textWidth = Math.max(
+                textWidth,
+                Draw.font()
+                    .getStringWidth(t.modName));
+            textHeight += 10;
+        }
+
+        int model = Config.showModel ? Config.modelSize : 0;
+        float targetWidth = textWidth + PADDING * 2 + (model == 0 ? 0 : model + GAP);
+        float targetHeight = Math.max(textHeight, model) + PADDING * 2;
+        if (width == 0) {
+            width = targetWidth;
+            height = targetHeight;
+        }
+        width = Animation.approach(width, targetWidth, 18);
+        height = Animation.approach(height, targetHeight, 18);
+
+        marginTop = MARGIN;
+        // Not in the settings, where the panel would jump while it is dragged across the limit.
+        if (!preview && BossStatus.bossName != null && BossStatus.statusBarTime > 0 && Config.anchorY < 0.15f) {
+            marginTop += 20;
+        }
+        freeX = resolution.getScaledWidth() - getWidth() - MARGIN * 2;
+        freeY = resolution.getScaledHeight() - getHeight() - marginTop - MARGIN;
+        left = MARGIN + freeX * Config.anchorX;
+        top = marginTop + freeY * Config.anchorY;
     }
 
     private void panel(Theme theme, float alpha) {
@@ -214,8 +264,8 @@ final class Overlay {
 
     private void miningBar(float alpha) {
         if (!Config.showBreakProgress || shown.blocks == null) return;
-        float damage = ((AccessorPlayerControllerMP) Minecraft.getMinecraft().playerController)
-            .wailareborn$getBlockDamage();
+        float damage = preview ? Minecraft.getSystemTime() % 3000L / 3000f
+            : ((AccessorPlayerControllerMP) Minecraft.getMinecraft().playerController).wailareborn$getBlockDamage();
         mining = Animation.approach(mining, target == null ? 0 : MathHelper.clamp_float(damage, 0, 1), 20);
         if (mining < 0.01f) return;
         float full = width - 8;

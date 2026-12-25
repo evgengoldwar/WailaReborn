@@ -111,6 +111,29 @@ final class Target {
         }
     }
 
+    /** Example for the settings. The rows of the tooltip are up to the caller. */
+    private Target(Block block, int meta, ItemStack stack) {
+        this.stack = stack;
+        entity = null;
+        blocks = new IsolatedBlocks(block, meta);
+        key = "example" + Block.getIdFromBlock(block);
+        title = blockName(block, stack);
+        look = key;
+        modName = blockMod(block);
+        accent = blockAccent(block, meta, stack);
+        request = null;
+        tool = isFluid(block) || !Config.showHarvest ? null : HarvestTool.find(block, meta);
+        harvestable = true;
+    }
+
+    static Target example(Block block, int meta, ItemStack stack) {
+        return new Target(block, meta, stack);
+    }
+
+    static Target example(Entity entity) {
+        return new Target(entity);
+    }
+
     private Target(Entity entity) {
         this.entity = entity;
         blocks = null;

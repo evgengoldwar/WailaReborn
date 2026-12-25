@@ -9,7 +9,6 @@ import net.minecraftforge.common.MinecraftForge;
 
 import org.lwjgl.input.Keyboard;
 
-import cpw.mods.fml.client.event.ConfigChangedEvent;
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
 import cpw.mods.fml.common.Loader;
@@ -18,7 +17,6 @@ import cpw.mods.fml.common.gameevent.InputEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
 import cpw.mods.fml.common.network.FMLNetworkEvent;
 import wailareborn.Config;
-import wailareborn.WailaReborn;
 import wailareborn.client.gui.ConfigScreen;
 import wailareborn.client.render.ModelRenderer;
 import wailareborn.network.Network;
@@ -40,7 +38,7 @@ public final class ClientHandler {
         WAILA ? Keyboard.KEY_NUMPAD9 : Keyboard.KEY_NUMPAD1,
         "key.categories.wailareborn");
 
-    private final Overlay overlay = new Overlay();
+    private final Overlay overlay = new Overlay(false);
     private RequestMessage lastRequest;
     private int sinceRequest;
 
@@ -99,20 +97,13 @@ public final class ClientHandler {
     @SubscribeEvent
     public void onKey(InputEvent.KeyInputEvent event) {
         if (toggle.isPressed()) {
-            Config.enabled = !Config.enabled;
-            Config.configuration.get(Config.CLIENT, "enabled", true)
-                .set(Config.enabled);
-            Config.configuration.save();
+            Config.set(Config.CLIENT, "enabled", Boolean.toString(!Config.enabled));
+            Config.save();
         }
         if (openConfig.isPressed()) {
             Minecraft.getMinecraft()
                 .displayGuiScreen(new ConfigScreen(null));
         }
-    }
-
-    @SubscribeEvent
-    public void onConfigChanged(ConfigChangedEvent.OnConfigChangedEvent event) {
-        if (WailaReborn.MODID.equals(event.modID)) Config.load();
     }
 
     @SubscribeEvent

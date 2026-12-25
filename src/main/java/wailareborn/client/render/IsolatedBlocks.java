@@ -39,8 +39,15 @@ public final class IsolatedBlocks implements IBlockAccess {
     }
 
     final Map<ChunkCoordinates, Part> parts = new LinkedHashMap<>();
+    /** Null for a block that is not from a world. */
     private final World world;
     private final ChunkCoordinates lookup = new ChunkCoordinates();
+
+    /** A single block that does not exist in any world. */
+    public IsolatedBlocks(Block block, int meta) {
+        world = null;
+        parts.put(new ChunkCoordinates(0, 0, 0), new Part(block, meta, null));
+    }
 
     public IsolatedBlocks(World world, int x, int y, int z) {
         this.world = world;
@@ -111,12 +118,12 @@ public final class IsolatedBlocks implements IBlockAccess {
 
     @Override
     public BiomeGenBase getBiomeGenForCoords(int x, int z) {
-        return world.getBiomeGenForCoords(x, z);
+        return world == null ? BiomeGenBase.plains : world.getBiomeGenForCoords(x, z);
     }
 
     @Override
     public int getHeight() {
-        return world.getHeight();
+        return world == null ? 256 : world.getHeight();
     }
 
     @Override
