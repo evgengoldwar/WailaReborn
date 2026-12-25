@@ -103,6 +103,7 @@ public class ConfigScreen extends GuiScreen {
         // In a world the game stays visible, to see the tooltip as it will be.
         if (mc.theWorld == null) drawDefaultBackground();
 
+        followMouse(mouseX);
         preview.draw(resolution, partialTicks);
 
         // Icons in the tooltip leave depth values that would cut holes into the panel.
@@ -259,7 +260,7 @@ public class ConfigScreen extends GuiScreen {
             && mouseY < HEADER + listHeight();
     }
 
-    private void dragScrollBar(int mouseY) {
+    private void dragScrollBar(float mouseY) {
         float free = listHeight() - barHeight();
         if (free <= 0) return;
         scroll = Math.round((mouseY - grabBar - HEADER) / free * maxScroll());
@@ -285,8 +286,8 @@ public class ConfigScreen extends GuiScreen {
             clickPanel(mouseX, mouseY);
         } else if (preview.contains(mouseX, mouseY)) {
             dragging = true;
-            grabX = mouseX - preview.getLeft();
-            grabY = mouseY - preview.getTop();
+            grabX = exactX(Mouse.getEventX()) - preview.getLeft();
+            grabY = exactY(Mouse.getEventY()) - preview.getTop();
         }
     }
 
@@ -316,8 +317,9 @@ public class ConfigScreen extends GuiScreen {
             scrolling = true;
             boolean onBar = mouseY >= barTop() && mouseY < barTop() + barHeight();
             // A click beside the bar brings its middle to the mouse.
-            grabBar = onBar ? mouseY - barTop() : barHeight() / 2;
-            dragScrollBar(mouseY);
+            float exactY = exactY(Mouse.getEventY());
+            grabBar = onBar ? exactY - barTop() : barHeight() / 2;
+            dragScrollBar(exactY);
             return;
         }
         SettingRow row = rowAt(mouseX, mouseY);
@@ -347,15 +349,29 @@ public class ConfigScreen extends GuiScreen {
         }
     }
 
-    @Override
-    protected void mouseClickMove(int mouseX, int mouseY, int button, long time) {
+    /**
+     * Moves whatever is held. The game delivers mouse events only once per tick, 20 times per second, so this reads the
+     * mouse directly and is called every frame.
+     */
+    private void followMouse(int mouseX) {
+        // The release arrives with the next tick, until then nothing should move any more.
+        if (!Mouse.isButtonDown(0)) return;
         if (dragging) {
-            moveTo(mouseX - grabX, mouseY - grabY, !isShiftKeyDown());
+            moveTo(exactX(Mouse.getX()) - grabX, exactY(Mouse.getY()) - grabY, !isShiftKeyDown());
         } else if (scrolling) {
-            dragScrollBar(mouseY);
-        } else if (held != null && held.drag(mouseX - panelX - PADDING, panelWidth - PADDING * 2)) {
-            preview.update();
+            dragScrollBar(exactY(Mouse.getY()));
+        } else if (held != null) {
+            held.drag(mouseX - panelX - PADDING, panelWidth - PADDING * 2);
         }
+    }
+
+    /** Converts from pixels of the window without rounding, for smooth movement at a large GUI scale. */
+    private float exactX(int pixels) {
+        return pixels * (float) width / mc.displayWidth;
+    }
+
+    private float exactY(int pixels) {
+        return height - pixels * (float) height / mc.displayHeight;
     }
 
     @Override
