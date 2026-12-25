@@ -21,12 +21,15 @@ final class Overlay {
     private static final int PADDING = 6;
     private static final int GAP = 7;
     private static final int TOOL_WIDTH = 22;
+    /** Ticks to wait for the data of a target that looks like the previous one. */
+    private static final int MAX_WAIT = 5;
 
     /** What is looked at now, or null. */
     private Target target;
     /** What is drawn. Stays after the target is gone until the panel has faded out. */
     private Target shown;
 
+    private int waited;
     private float visibility;
     private float width, height;
     /** Time since the target changed, 0..1. */
@@ -40,11 +43,24 @@ final class Overlay {
 
     void setTarget(Target next) {
         target = next;
-        if (next == null) return;
-        if (shown == null || !shown.key.equals(next.key)) {
+        if (next == null) {
+            waited = 0;
+            return;
+        }
+        boolean moved = shown == null || !shown.key.equals(next.key);
+        boolean sameLook = shown != null && shown.look.equals(next.look);
+        if (moved && sameLook && waited < MAX_WAIT && next.isWaitingForServer()) {
+            // Without its data the panel would shrink for a moment and grow again.
+            waited++;
+            return;
+        }
+        waited = 0;
+        if (moved) {
             Animation.clear();
-            appear = 0;
             mining = 0;
+        }
+        if (!sameLook) {
+            appear = 0;
             if (shown == null || visibility < 0.05f) {
                 // Nothing to morph from.
                 width = 0;

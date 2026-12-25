@@ -8,7 +8,8 @@ import com.gtnewhorizon.gtnhmixins.builders.TargetModBuilder;
 public enum TargetMods implements ITargetMod {
 
     COFHCORE("cofh.asm.LoadingPlugin", "CoFHCore"),
-    OPTIFINE("optifine.OptiFineForgeTweaker", "Optifine");
+    OPTIFINE("optifine.OptiFineForgeTweaker", "Optifine"),
+    WAILA(null, "Waila");
 
     private final TargetModBuilder builder;
 

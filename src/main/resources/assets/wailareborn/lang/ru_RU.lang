@@ -72,3 +72,5 @@ wailareborn.config.sendInventories=Содержимое контейнеров
 wailareborn.config.sendInventories.tooltip=Игроки видят содержимое, не открывая контейнер
 wailareborn.config.sendEffects=Эффекты зелий
 wailareborn.config.sendEffects.tooltip=Игроки видят эффекты зелий на мобах
+wailareborn.config.hideWaila=Скрывать старую Waila
+wailareborn.config.hideWaila.tooltip=Прятать её подсказку, пока включена эта

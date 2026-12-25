@@ -49,6 +49,8 @@ final class Target {
 
     /** Equal for as long as the player looks at the same thing. */
     final String key;
+    /** Equal for targets that look the same, such as two neighbouring blocks of dirt. */
+    final String look;
     final String title;
     final String modName;
     final int accent;
@@ -76,6 +78,7 @@ final class Target {
         stack = pick(world, player, hit, block, meta);
         key = x + "," + y + "," + z + "," + Block.getIdFromBlock(block);
         title = blockName(block, stack);
+        look = Block.getIdFromBlock(block) + "," + title;
         modName = blockMod(block);
         accent = blockAccent(block, meta, stack);
         request = tile == null ? null : RequestMessage.tile(x, y, z);
@@ -116,6 +119,9 @@ final class Target {
         harvestable = false;
         key = "entity" + entity.getEntityId();
         title = entityName(entity);
+        look = entity.getClass()
+            .getName() + ","
+            + title;
         modName = entityMod(entity);
         accent = entityAccent(entity);
         request = entity instanceof EntityLivingBase ? RequestMessage.entity(entity.getEntityId()) : null;
@@ -126,6 +132,10 @@ final class Target {
                 Errors.report(provider.getClass() + " for " + entity.getClass(), e);
             }
         }
+    }
+
+    boolean isWaitingForServer() {
+        return request != null && RemoteData.serverHasMod && !RemoteData.has(request);
     }
 
     /** @return null if there is nothing to show */

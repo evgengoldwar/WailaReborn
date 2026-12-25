@@ -12,6 +12,7 @@ import org.lwjgl.input.Keyboard;
 import cpw.mods.fml.client.event.ConfigChangedEvent;
 import cpw.mods.fml.client.registry.ClientRegistry;
 import cpw.mods.fml.common.FMLCommonHandler;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 import cpw.mods.fml.common.gameevent.InputEvent;
 import cpw.mods.fml.common.gameevent.TickEvent;
@@ -27,14 +28,16 @@ import wailareborn.network.RequestMessage;
 public final class ClientHandler {
 
     private static final int REQUEST_INTERVAL = 5;
+    /** Waila already uses numpad 0 and 1, and only one binding per key works. */
+    private static final boolean WAILA = Loader.isModLoaded("Waila");
 
     private final KeyBinding openConfig = new KeyBinding(
         "key.wailareborn.config",
-        Keyboard.KEY_NUMPAD0,
+        WAILA ? Keyboard.KEY_NUMPAD8 : Keyboard.KEY_NUMPAD0,
         "key.categories.wailareborn");
     private final KeyBinding toggle = new KeyBinding(
         "key.wailareborn.toggle",
-        Keyboard.KEY_NUMPAD1,
+        WAILA ? Keyboard.KEY_NUMPAD9 : Keyboard.KEY_NUMPAD1,
         "key.categories.wailareborn");
 
     private final Overlay overlay = new Overlay();

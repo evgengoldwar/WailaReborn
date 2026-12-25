@@ -9,6 +9,7 @@ Tooltip for Minecraft 1.7.10 (Forge) that shows what you are looking at, in the 
 - Four themes (`dark`, `vanilla`, `light`, `neon`), smooth animations, English and Russian
 
 `Numpad 0` opens the settings, `Numpad 1` shows or hides the tooltip.
+With the original Waila installed these are `Numpad 8` and `Numpad 9`, and its own tooltip is hidden (`hideWaila` in the settings).
 
 The mod works on servers that do not have it. Contents, progress and potion effects need it on the server too.
 

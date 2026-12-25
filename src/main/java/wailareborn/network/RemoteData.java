@@ -19,6 +19,11 @@ public final class RemoteData {
         latest = null;
     }
 
+    public static boolean has(RequestMessage request) {
+        DataMessage message = latest;
+        return message != null && message.request.equals(request);
+    }
+
     /** Data for the given request, or an empty tag if the last answer was about something else. */
     public static NBTTagCompound get(RequestMessage request) {
         DataMessage message = latest;

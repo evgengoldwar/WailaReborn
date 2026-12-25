@@ -8,7 +8,10 @@ import com.gtnewhorizon.gtnhmixins.builders.MixinBuilder;
 public enum Mixins implements IMixins {
 
     ACCESSORS(new MixinBuilder().setPhase(Phase.EARLY)
-        .addClientMixins("AccessorPlayerControllerMP"));
+        .addClientMixins("AccessorPlayerControllerMP")),
+    HIDE_WAILA(new MixinBuilder().setPhase(Phase.LATE)
+        .addRequiredMod(TargetMods.WAILA)
+        .addClientMixins("MixinWailaOverlay"));
 
     private final MixinBuilder builder;
 

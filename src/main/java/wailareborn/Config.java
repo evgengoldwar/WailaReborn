@@ -30,6 +30,7 @@ public class Config {
     public static boolean showHarvest = true;
     public static boolean showBreakProgress = true;
     public static float extraReach = 0f;
+    public static boolean hideWaila = true;
 
     public static boolean sendInventories = true;
     public static boolean sendEffects = true;
@@ -56,6 +57,8 @@ public class Config {
         showHarvest = c.getBoolean("showHarvest", CLIENT, true, "Show the tool needed to harvest the block");
         showBreakProgress = c.getBoolean("showBreakProgress", CLIENT, true, "Show mining progress");
         extraReach = c.getFloat("extraReach", CLIENT, 0f, 0f, 32f, "Look further than you can reach, in blocks");
+
+        hideWaila = c.getBoolean("hideWaila", CLIENT, true, "Hide the tooltip of the original Waila while ours is on");
 
         sendInventories = c.getBoolean(
             "sendInventories",
