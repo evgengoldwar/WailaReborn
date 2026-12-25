@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityAgeable;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -49,6 +50,11 @@ public class WailaProvider implements IBlockProvider, IEntityProvider {
     /** Tells about tools, which we do with an icon. Hidden until the player turns it on. */
     private static final String HARVEST = "WailaHarvestability";
     private static final String GREGTECH_PROBLEMS = "GT5U.waila.multiblock.status.has_problem";
+    /** Lines of Applied Energistics that say the same as our rows. */
+    private static final Set<String> AE_CHANNELS = new HashSet<>(
+        Arrays.asList("lang:waila.appliedenergistics2.Channels", "lang:waila.appliedenergistics2.ChannelsUnbound"));
+    private static final String AE_CRAFTING = "lang:waila.appliedenergistics2.Crafting";
+    private static final String WAWLA_AGE = "tooltip.wawla.age";
     /** Such as "3.2s / 10s (32%)". */
     private static final Pattern RECIPE = Pattern.compile("[\\d.,\\s]+[st] ?/[\\d.,\\s]+[st].*");
 
@@ -109,6 +115,9 @@ public class WailaProvider implements IBlockProvider, IEntityProvider {
     public void append(Entity entity, NBTTagCompound serverData, Tooltip tooltip) {
         if (!Config.showModInfo || WailaData.isNeeded(entity) && !serverData.hasKey(WailaData.TAG)) return;
         List<WailaLine> lines = lines(entity, serverData.getCompoundTag(WailaData.TAG), false);
+        // Our bar shows the age as well, together with the time that is left.
+        String age = StatCollector.translateToLocal(WAWLA_AGE);
+        if (entity instanceof EntityAgeable) lines.removeIf(line -> line.plain.startsWith(age));
         add(lines, entity.getCommandSenderName(), serverData, tooltip);
     }
 
@@ -211,6 +220,11 @@ public class WailaProvider implements IBlockProvider, IEntityProvider {
             if (digits == null) digits = line.plain.replaceAll("\\D", "");
             if (digits.contains(Integer.toString(fluid.amount))) return true;
         }
+
+        NBTTagCompound network = serverData.getCompoundTag("ae2");
+        if (network.hasKey("channels") && AE_CHANNELS.contains(line.id)) return true;
+        if (network.getCompoundTag("cpu")
+            .getBoolean("busy") && AE_CRAFTING.equals(line.id)) return true;
 
         if (!serverData.hasKey("gregtech")) return false;
         NBTTagCompound machine = serverData.getCompoundTag("gregtech");

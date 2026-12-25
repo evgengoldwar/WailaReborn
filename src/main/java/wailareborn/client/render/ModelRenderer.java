@@ -19,8 +19,8 @@ import net.minecraft.client.renderer.texture.TextureMap;
 import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityHanging;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
-import net.minecraft.entity.boss.EntityDragon;
 import net.minecraft.item.ItemStack;
 import net.minecraft.tileentity.TileEntityBeacon;
 import net.minecraft.util.ChunkCoordinates;
@@ -152,25 +152,42 @@ public final class ModelRenderer {
         return drawn;
     }
 
+    /** Finds out the size of the model, which must not happen while another picture is drawn. */
+    public static void measure(Entity entity, float partial) {
+        EntityFit.of(entity, partial);
+    }
+
     /** @return false if the entity cannot be drawn */
     public static boolean entity(Entity entity, float x, float y, float size, float partial) {
-        Render render = RenderManager.instance.getEntityRenderObject(entity);
-        if (render == null || BROKEN.contains(entity.getClass())) return false;
-
-        float width = Math.max(entity.width, 0.3f), height = Math.max(entity.height, 0.3f);
-        if (entity instanceof EntityDragon) {
-            // Its hitbox is a lot bigger than its model.
-            width = 9;
-            height = 5;
-        }
-        EntityHanging hanging = entity instanceof EntityHanging ? (EntityHanging) entity : null;
-        if (hanging != null) {
-            width = hanging.getWidthPixels() / 12f;
-            height = hanging.getHeightPixels() / 16f;
-        }
-        float scale = size * Math.min(0.98f / height, 0.7f / width);
+        if (BROKEN.contains(entity.getClass())) return false;
         float time = (Minecraft.getSystemTime() % 8000L) / 8000f * (float) Math.PI * 2;
         float sway = Config.animations && !still ? MathHelper.sin(time) : 0;
+        EntityFit fit = EntityFit.of(entity, partial);
+        if (fit == null) {
+            // Hitboxes are often smaller than the model.
+            float scale = size * Math.min(0.8f / Math.max(entity.height, 0.3f), 0.6f / Math.max(entity.width, 0.3f));
+            return draw(entity, x, y, scale, sway, partial);
+        }
+        if (!still) fit.follow();
+        float scale = fit.scale(size);
+        return draw(entity, x - fit.middleX() * scale, y + fit.middleY() * scale, scale, sway, partial);
+    }
+
+    /**
+     * @param x     where the middle of the hitbox is
+     * @param scale pixels per block
+     * @param sway  -1..1, how far it is turned to one side
+     */
+    static boolean draw(Entity entity, float x, float y, float scale, float sway, float partial) {
+        Render render = RenderManager.instance.getEntityRenderObject(entity);
+        if (render == null || BROKEN.contains(entity.getClass())) return false;
+        float height = Math.max(entity.height, 0.3f);
+        EntityHanging hanging = entity instanceof EntityHanging ? (EntityHanging) entity : null;
+        // The leash would go across the whole tooltip.
+        EntityLiving leashed = entity instanceof EntityLiving && ((EntityLiving) entity).getLeashed()
+            ? (EntityLiving) entity
+            : null;
+        Entity holder = leashed == null ? null : leashed.getLeashedToEntity();
 
         float yaw = entity.rotationYaw, prevYaw = entity.prevRotationYaw;
         float pitch = entity.rotationPitch, prevPitch = entity.prevRotationPitch;
@@ -181,6 +198,7 @@ public final class ModelRenderer {
         GlGuard guard = new GlGuard();
         renderingEntity = true;
         try {
+            if (leashed != null) leashed.setLeashedToEntity(null, false);
             setup(x, y, scale, 12f);
             lighting(12f);
             GL11.glDisable(GL11.GL_BLEND);
@@ -214,6 +232,7 @@ public final class ModelRenderer {
             return false;
         } finally {
             renderingEntity = false;
+            if (leashed != null) leashed.setLeashedToEntity(holder, false);
             entity.rotationYaw = yaw;
             entity.prevRotationYaw = prevYaw;
             entity.rotationPitch = pitch;

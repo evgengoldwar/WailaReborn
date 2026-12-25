@@ -9,6 +9,8 @@ import net.minecraft.block.BlockChest;
 import net.minecraft.block.BlockJukebox;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.passive.EntityAnimal;
+import net.minecraft.entity.passive.EntityChicken;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
@@ -58,7 +60,10 @@ public final class VanillaData {
             ItemStack record = ((BlockJukebox.TileEntityJukebox) tile).func_145856_a();
             if (record != null) data.setTag("record", record.writeToNBT(new NBTTagCompound()));
         }
-        if (Config.sendInventories && tile instanceof IInventory && !(tile instanceof TileEntityFurnace)) {
+        // Drives already sent their cells, without everything that is stored in them.
+        boolean cells = data.getCompoundTag("ae2")
+            .hasKey("cells");
+        if (Config.sendInventories && !cells && tile instanceof IInventory && !(tile instanceof TileEntityFurnace)) {
             writeInventory(resolveChest(tile), data);
         }
         if (tile instanceof IFluidHandler) {
@@ -146,6 +151,13 @@ public final class VanillaData {
     }
 
     public static void writeEntity(Entity entity, EntityPlayerMP player, NBTTagCompound data) {
+        if (Config.sendAnimals && entity instanceof EntityAnimal) {
+            if (((EntityAnimal) entity).isInLove()) data.setBoolean("love", true);
+            if (entity instanceof EntityChicken && !((EntityChicken) entity).isChild()
+                && !((EntityChicken) entity).func_152116_bZ()) {
+                data.setInteger("egg", ((EntityChicken) entity).timeUntilNextEgg);
+            }
+        }
         // Effects of players are left out, they would be an unfair advantage in PvP.
         if (!Config.sendEffects || !(entity instanceof EntityLivingBase) || entity instanceof EntityPlayer) return;
         NBTTagList effects = new NBTTagList();

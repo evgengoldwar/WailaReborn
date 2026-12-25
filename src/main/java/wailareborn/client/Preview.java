@@ -9,7 +9,9 @@ import java.util.Set;
 import net.minecraft.block.Block;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.monster.EntityZombie;
+import net.minecraft.entity.passive.EntityCow;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -23,7 +25,11 @@ public final class Preview {
     public enum Example {
         BLOCK,
         MOB,
-        FLUID
+        FLUID,
+        PLANT,
+        ANIMAL,
+        /** ME network of Applied Energistics. */
+        NETWORK
     }
 
     private static final Map<String, Block> BLOCKS = new HashMap<>();
@@ -32,9 +38,10 @@ public final class Preview {
     private Example example = Example.BLOCK;
     private Target target;
     private EntityZombie zombie;
+    private EntityCow cow;
     /** Rows to show instead of an example. */
     private List<Rows.Row> rows;
-    private String rowsTitle;
+    private String rowsGroup, rowsTitle;
     private Block rowsBlock;
     private boolean lastSeen;
     private Rows.Kind kind = Rows.Kind.BLOCK;
@@ -45,7 +52,15 @@ public final class Preview {
 
     /** Mobs need a world, so there are none in the settings opened from the main menu. */
     public boolean isAvailable(Example example) {
-        return example != Example.MOB || Minecraft.getMinecraft().theWorld != null;
+        switch (example) {
+            case MOB:
+            case ANIMAL:
+                return Minecraft.getMinecraft().theWorld != null;
+            case NETWORK:
+                return controller() != null;
+            default:
+                return true;
+        }
     }
 
     public void setExample(Example example) {
@@ -80,13 +95,24 @@ public final class Preview {
         return hasLastSeen(kind) ? ClientHandler.LAST_SEEN.get(kind).tooltip.getRows() : Collections.<String>emptySet();
     }
 
-    /** Shows an example of each row, on a block of the mod or a zombie or water. */
+    /** @return null without Applied Energistics */
+    private static Block controller() {
+        return Block.getBlockFromName("appliedenergistics2:tile.BlockController");
+    }
+
+    /**
+     * Shows an example of each row, on something that fits to them.
+     *
+     * @param mod id of a mod or a section of our own rows
+     */
     public void showRows(Rows.Kind kind, String mod, List<Rows.Row> rows) {
         lastSeen = false;
         this.kind = kind;
         this.rows = rows;
+        rowsGroup = mod;
         rowsTitle = Rows.modName(mod);
-        rowsBlock = kind == Rows.Kind.FLUID ? Blocks.water : BLOCKS.computeIfAbsent(mod, Preview::findBlock);
+        rowsBlock = kind == Rows.Kind.FLUID ? Blocks.water
+            : BLOCKS.computeIfAbsent(mod.equals(Rows.MACHINES) ? "gregtech" : mod, Preview::findBlock);
         update();
     }
 
@@ -112,7 +138,7 @@ public final class Preview {
     /** Whether the example would be seen in the game with the current settings. */
     public boolean isShown() {
         if (lastSeen || rows != null) return true;
-        return Config.enabled && (example != Example.MOB || Config.showEntities)
+        return Config.enabled && (example != Example.MOB && example != Example.ANIMAL || Config.showEntities)
             && (example != Example.FLUID || Config.showFluids);
     }
 
@@ -125,14 +151,35 @@ public final class Preview {
     private Target create() {
         if (lastSeen) return ClientHandler.LAST_SEEN.get(kind);
         if (rows != null) {
-            boolean mob = kind == Rows.Kind.MOB && isAvailable(Example.MOB);
-            Target target = mob ? Target.example(zombie(), rowsTitle) : Target.example(rowsBlock, rowsTitle, kind);
+            Target target;
+            if (kind == Rows.Kind.MOB && isAvailable(Example.MOB)) {
+                target = Target.example(rowsGroup.equals(Rows.ANIMALS) ? cow() : zombie(), rowsTitle);
+            } else if (rowsGroup.equals(Rows.PLANTS)) {
+                target = Target.example(Blocks.wheat, 4, rowsTitle, kind);
+            } else if (rowsGroup.equals(Rows.NETWORK) && controller() != null) {
+                target = Target.exampleIcon(controller(), rowsTitle);
+            } else {
+                target = Target.example(rowsBlock, 0, rowsTitle, kind);
+            }
             for (Rows.Row row : rows) Samples.add(row, target.tooltip);
             return target;
         }
         switch (example) {
             case MOB:
                 return Target.example(zombie());
+            case PLANT:
+                Target wheat = Target.example(Blocks.wheat, 4, new ItemStack(Items.wheat));
+                samples(wheat, Rows.PLANTS, "");
+                return wheat;
+            case ANIMAL:
+                Target animal = Target.example(cow(), I18n.format("entity.Cow.name"));
+                Samples.add(Rows.get(Rows.Kind.MOB, "health"), animal.tooltip);
+                samples(animal, Rows.ANIMALS, "egg");
+                return animal;
+            case NETWORK:
+                Target network = Target.exampleIcon(controller(), null);
+                samples(network, Rows.NETWORK, "cpu");
+                return network;
             case FLUID:
                 Target water = Target.example(Blocks.water, 0, null);
                 for (Rows.Row row : Rows.all(Rows.Kind.FLUID)) {
@@ -147,6 +194,19 @@ public final class Preview {
                     .add(new FurnaceElement(slots, Minecraft.getSystemTime() % 10000L / 10000f));
                 return furnace;
         }
+    }
+
+    /** @param except one row that does not belong to this example */
+    private static void samples(Target target, String group, String except) {
+        for (Rows.Row row : Rows.all(target.tooltip.getKind())) {
+            if (row.group()
+                .equals(group) && !row.id.equals(except)) Samples.add(row, target.tooltip);
+        }
+    }
+
+    private EntityCow cow() {
+        if (cow == null) cow = new EntityCow(Minecraft.getMinecraft().theWorld);
+        return cow;
     }
 
     private EntityZombie zombie() {

@@ -5,13 +5,16 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
@@ -80,24 +83,44 @@ public final class Rows {
             return OURS.equals(mod);
         }
 
+        /** Where the row is in the list of the settings: a section of ours or the id of a mod. */
+        public String group() {
+            return isOurs() ? sectionOf(id) : mod;
+        }
+
         public boolean isChanged() {
             return mode != standard || rank != null;
         }
     }
 
     public static final String OURS = "wailareborn";
-    /** From top to bottom. Each has a name in the language files and an example in {@link Samples}. */
-    private static final String[] BLOCK_ROWS = { "fluids", "energy", "problems", "recipe", "machine", "furnace", "fuel",
-        "growth", "redstone", "spawner", "items", "slots", "brewing", "music" };
+    /**
+     * From top to bottom. Each has a name in the language files and an example in {@link Samples}. Those with a plus
+     * came later. They are squeezed in between, so that the others stay where players have moved something next to
+     * them.
+     */
+    private static final String[] BLOCK_ROWS = { "fluids", "energy", "+aeNetwork", "+channels", "+aeEnergy", "+aeUsage",
+        "+cells", "+cellTypes", "+cellSlots", "+crafting", "+cpu", "+jobs", "problems", "recipe", "machine", "furnace",
+        "fuel", "growth", "+growthTime", "+growthProblem", "redstone", "spawner", "items", "slots", "brewing",
+        "music" };
     private static final String[] MOB_ROWS = { "frame", "health", "armor", "profession", "horse", "owner", "baby",
-        "equipment", "effects" };
+        "+breeding", "+food", "+egg", "equipment", "effects" };
     private static final String[] FLUID_ROWS = { "temperature", "density", "viscosity", "light" };
     /** Some mods write free text, which must not fill the list without end. */
     private static final int MAX_PER_MOD = 250;
     private static final int SAVE_INTERVAL = 600;
     /** Rows of other mods are below ours and keep the order in which their mod wrote them. */
     private static final double OTHER_RANK = 100000;
-    private static final int RANK_STEP = 1000;
+    private static final int RANK_STEP = 1000, SMALL_STEP = 10;
+
+    /** Only with shift until the player decides otherwise. */
+    private static final Set<String> DETAILS = new HashSet<>(
+        Arrays.asList("density", "viscosity", "light", "aeUsage", "cellTypes", "cpu", "egg"));
+
+    /** Our own rows are in several sections, to make them easy to find. */
+    public static final String MACHINES = OURS + ":machines", PLANTS = OURS + ":plants", ANIMALS = OURS + ":animals",
+        NETWORK = OURS + ":network";
+    private static final List<String> SECTIONS = Arrays.asList(OURS, MACHINES, PLANTS, ANIMALS, NETWORK);
 
     private static final Map<Kind, Map<String, Row>> ROWS = new EnumMap<>(Kind.class);
     private static final Map<Class<?>, String> OWNERS = new HashMap<>();
@@ -203,8 +226,52 @@ public final class Rows {
         changed = true;
     }
 
+    private static String sectionOf(String id) {
+        switch (id) {
+            case "energy":
+            case "problems":
+            case "recipe":
+            case "machine":
+                return MACHINES;
+            case "growth":
+            case "growthTime":
+            case "growthProblem":
+                return PLANTS;
+            case "baby":
+            case "breeding":
+            case "food":
+            case "egg":
+                return ANIMALS;
+            case "aeNetwork":
+            case "channels":
+            case "aeEnergy":
+            case "aeUsage":
+            case "cells":
+            case "cellTypes":
+            case "cellSlots":
+            case "crafting":
+            case "cpu":
+            case "jobs":
+                return NETWORK;
+            default:
+                return OURS;
+        }
+    }
+
+    /** Ours first, the others by name. */
+    public static int compareGroups(String a, String b) {
+        int first = SECTIONS.indexOf(a), second = SECTIONS.indexOf(b);
+        if (first >= 0 && second >= 0) return first - second;
+        if (first >= 0 || second >= 0) return first >= 0 ? -1 : 1;
+        return modName(a).compareToIgnoreCase(modName(b));
+    }
+
+    /** @param mod id of a mod or one of our sections */
     public static String modName(String mod) {
         if (OURS.equals(mod)) return I18n.format("wailareborn.rows.ours");
+        if (SECTIONS.contains(mod)) {
+            return I18n.format("wailareborn.rows.section." + mod.substring(OURS.length() + 1));
+        }
         ModContainer container = Loader.instance()
             .getIndexedModList()
             .get(mod);
@@ -359,8 +426,14 @@ public final class Rows {
         String[] ids = kind == Kind.BLOCK ? BLOCK_ROWS : kind == Kind.MOB ? MOB_ROWS : FLUID_ROWS;
         double rank = 0;
         for (String id : ids) {
-            boolean detail = id.equals("density") || id.equals("viscosity") || id.equals("light");
-            rows.put(id, ours(kind, id, detail ? Mode.SHIFT : Mode.SHOW, rank += RANK_STEP));
+            if (id.startsWith("+")) {
+                id = id.substring(1);
+                rank += SMALL_STEP;
+            } else {
+                rank = Math.floor(rank / RANK_STEP) * RANK_STEP + RANK_STEP;
+            }
+            if (sectionOf(id).equals(NETWORK) && !Loader.isModLoaded("appliedenergistics2")) continue;
+            rows.put(id, ours(kind, id, DETAILS.contains(id) ? Mode.SHIFT : Mode.SHOW, rank));
         }
         // Belongs to the end, like in the tooltips of items.
         if (kind != Kind.MOB) rows.put("registry", ours(kind, "registry", Mode.SHOW, OTHER_RANK * 2));

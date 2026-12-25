@@ -8,7 +8,6 @@ import java.util.List;
 
 import net.minecraft.client.resources.I18n;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityAgeable;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.SharedMonsterAttributes;
 import net.minecraft.entity.item.EntityItemFrame;
@@ -76,8 +75,6 @@ public class VanillaEntityProvider implements IEntityProvider {
             if (owner != null) tooltip.property(tr("owner"), owner.getCommandSenderName());
             else tooltip.text(tr("tamed"));
         }
-        if (entity instanceof EntityAgeable && living.isChild()) tooltip.row("baby")
-            .text(tr("baby"));
 
         List<ItemStack> equipment = new ArrayList<>();
         for (int slot = 0; slot < 5; slot++) {

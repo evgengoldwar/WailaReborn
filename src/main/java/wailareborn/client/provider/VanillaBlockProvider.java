@@ -5,14 +5,10 @@ import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockCauldron;
-import net.minecraft.block.BlockCocoa;
-import net.minecraft.block.BlockCrops;
 import net.minecraft.block.BlockLever;
-import net.minecraft.block.BlockNetherWart;
 import net.minecraft.block.BlockRedstoneComparator;
 import net.minecraft.block.BlockRedstoneRepeater;
 import net.minecraft.block.BlockRedstoneWire;
-import net.minecraft.block.BlockStem;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemRecord;
 import net.minecraft.item.ItemStack;
@@ -44,13 +40,7 @@ public class VanillaBlockProvider implements IBlockProvider {
         tooltip.row("redstone");
         Block block = c.block;
         int meta = c.meta;
-        if (block instanceof BlockCrops || block instanceof BlockStem) {
-            growth(tooltip, meta / 7f);
-        } else if (block instanceof BlockNetherWart) {
-            growth(tooltip, meta / 3f);
-        } else if (block instanceof BlockCocoa) {
-            growth(tooltip, (meta >> 2 & 3) / 2f);
-        } else if (block instanceof BlockRedstoneWire) {
+        if (block instanceof BlockRedstoneWire) {
             tooltip.property(tr("power"), Integer.toString(meta), meta > 0 ? 0xFF5F5F : 0);
         } else if (block instanceof BlockLever) {
             boolean on = (meta & 8) != 0;
@@ -73,21 +63,11 @@ public class VanillaBlockProvider implements IBlockProvider {
         }
     }
 
-    private static void growth(Tooltip tooltip, float growth) {
-        growth = Math.min(1, growth);
-        tooltip.row("growth");
-        tooltip.bar(
-            "growth",
-            growth,
-            growth >= 1 ? 0x5BC236 : 0xC9A227,
-            growth >= 1 ? tr("mature") : tr("growth") + ": " + (int) (growth * 100) + "%");
-    }
-
     private static void server(BlockContext c, Tooltip tooltip) {
         NBTTagCompound data = c.serverData;
         if (data.hasKey("furnace")) {
             furnace(data.getCompoundTag("furnace"), tooltip);
-        } else if (data.hasKey("items") && !GregTechProvider.showsSlots(data)) {
+        } else if (data.hasKey("items") && !GregTechProvider.showsSlots(data) && !NetworkProvider.showsCells(data)) {
             NBTTagList items = data.getTagList("items", Constants.NBT.TAG_COMPOUND);
             List<ItemStack> stacks = new ArrayList<>();
             ItemStack circuit = GregTechProvider.circuit(data);

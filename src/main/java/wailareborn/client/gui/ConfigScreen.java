@@ -20,7 +20,9 @@ import wailareborn.client.render.ModelRenderer;
 /** Settings with a live tooltip that can be dragged around the screen. Every change is visible at once. */
 public class ConfigScreen extends GuiScreen {
 
-    private static final int HEADER = 42;
+    private static final int HEADER = 59;
+    /** Examples next to each other. */
+    private static final int TABS = 3;
     private static final int FOOTER = 24;
     private static final int PADDING = 8;
     /** Distance at which a dragged tooltip snaps to the middle of the screen. */
@@ -110,6 +112,8 @@ public class ConfigScreen extends GuiScreen {
         rows.add(new SettingRow.Title("server"));
         rows.add(new SettingRow.Toggle(server, "sendInventories"));
         rows.add(new SettingRow.Toggle(server, "sendEffects"));
+        rows.add(new SettingRow.Toggle(server, "sendAnimals"));
+        rows.add(new SettingRow.Toggle(server, "sendNetworks"));
     }
 
     @Override
@@ -188,8 +192,8 @@ public class ConfigScreen extends GuiScreen {
                 I18n.format(
                     "wailareborn.gui.example." + example.name()
                         .toLowerCase(Locale.ROOT)),
-                tabX(example.ordinal()),
-                22,
+                tabX(example.ordinal() % TABS),
+                tabY(example),
                 tabWidth(),
                 mouseX,
                 mouseY,
@@ -257,6 +261,10 @@ public class ConfigScreen extends GuiScreen {
         return (panelWidth - PADDING * 2 - 4) / 3;
     }
 
+    private static int tabY(Preview.Example example) {
+        return 22 + example.ordinal() / TABS * 17;
+    }
+
     private int tabX(int index) {
         return panelX + PADDING + index * (tabWidth() + 2);
     }
@@ -312,7 +320,7 @@ public class ConfigScreen extends GuiScreen {
             return;
         }
         for (Preview.Example example : Preview.Example.values()) {
-            if (over(tabX(example.ordinal()), 22, tabWidth(), mouseX, mouseY)) {
+            if (over(tabX(example.ordinal() % TABS), tabY(example), tabWidth(), mouseX, mouseY)) {
                 preview.setExample(example);
                 return;
             }
@@ -357,6 +365,12 @@ public class ConfigScreen extends GuiScreen {
                 break;
             case "showEntities":
                 preview.setExample(Preview.Example.MOB);
+                break;
+            case "sendAnimals":
+                preview.setExample(Preview.Example.ANIMAL);
+                break;
+            case "sendNetworks":
+                preview.setExample(Preview.Example.NETWORK);
                 break;
             case "showFluids":
                 preview.setExample(Preview.Example.FLUID);

@@ -6,6 +6,8 @@ Tooltip for Minecraft 1.7.10 (Forge) that shows what you are looking at, in the 
 - Health, armor, equipment, potion effects, horse stats, villager professions
 - Contents of chests, furnace and brewing progress, fluid tanks, crop growth, redstone state
 - GregTech: stored energy and recipe progress
+- Plants and animals: how long until they are grown, what slows them down, when animals can breed and what they eat
+- Applied Energistics: channels, energy, space in cells and what is being crafted
 - Tool needed to harvest the block and mining progress
 - Everything other mods add to Waila (needs Waila installed)
 - Every row can be hidden, moved behind `Shift` or dragged to another place, separately for blocks, mobs and fluids, with a search that finds the rows of all installed mods

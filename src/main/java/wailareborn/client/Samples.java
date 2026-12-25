@@ -1,20 +1,27 @@
 package wailareborn.client;
 
 import java.util.Arrays;
+import java.util.Collections;
 
 import net.minecraft.client.resources.I18n;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
 
+import cpw.mods.fml.common.registry.GameRegistry;
 import wailareborn.api.Tooltip;
+import wailareborn.client.element.CellsElement;
 import wailareborn.client.element.FluidElement;
 import wailareborn.client.element.FurnaceElement;
 import wailareborn.client.element.MachineElement;
 import wailareborn.client.element.ToolsElement;
+import wailareborn.client.provider.AnimalProvider;
 import wailareborn.client.provider.FluidBlockProvider;
+import wailareborn.client.provider.NetworkProvider;
+import wailareborn.client.provider.PlantProvider;
 
 /** Examples of rows for the preview in the settings. */
 final class Samples {
@@ -69,7 +76,50 @@ final class Samples {
                 tooltip.property(tr("slots"), "3 / 27");
                 break;
             case "growth":
-                tooltip.bar("sample.growth", 0.57f, 0xC9A227, tr("growth") + ": 57%");
+                PlantProvider.stage(4, 7, tooltip);
+                break;
+            case "growthTime":
+                PlantProvider.time(28000, tooltip);
+                break;
+            case "growthProblem":
+                PlantProvider.problem("dry", 0xFFB347, tooltip);
+                break;
+            case "aeNetwork":
+                NetworkProvider.devices(42, 3, tooltip);
+                break;
+            case "channels":
+                NetworkProvider.channels(5, 8, tooltip);
+                break;
+            case "aeEnergy":
+                tooltip.bar("sample.network", 0.75f, 0x9B6BFF, tr("network") + ": 1.2M / 1.6M AE");
+                break;
+            case "aeUsage":
+                NetworkProvider.usage(86.4, 120, tooltip);
+                break;
+            case "cells":
+                NetworkProvider.bytes(48200, 81920, tooltip);
+                break;
+            case "cellTypes":
+                NetworkProvider.types(74, 189, tooltip);
+                break;
+            case "cellSlots":
+                tooltip.add(
+                    new CellsElement(
+                        Arrays.asList(
+                            new CellsElement.Cell(cell("ItemBasicStorageCell.1k"), 0.95f, 0.6f),
+                            new CellsElement.Cell(cell("ItemBasicStorageCell.16k"), 0.7f, 0.3f),
+                            new CellsElement.Cell(cell("ItemBasicStorageCell.64k"), 0.35f, 0.15f))));
+                break;
+            case "crafting":
+                tooltip.add(NetworkProvider.output(new ItemStack(Items.compass), 64));
+                NetworkProvider.progress(0.4f, 60000, tooltip);
+                break;
+            case "cpu":
+                NetworkProvider.info(65536, 0, 4, tooltip);
+                break;
+            case "jobs":
+                NetworkProvider.jobs(1, 3, tooltip);
+                tooltip.add(NetworkProvider.output(new ItemStack(Items.clock), 1500));
                 break;
             case "redstone":
                 tooltip.property(tr("power"), "15", 0xFF5F5F);
@@ -109,7 +159,16 @@ final class Samples {
                 tooltip.property(tr("owner"), "Steve");
                 break;
             case "baby":
-                tooltip.text(tr("baby"));
+                AnimalProvider.child(9000, tooltip);
+                break;
+            case "breeding":
+                AnimalProvider.breeding(3600, false, tooltip);
+                break;
+            case "food":
+                AnimalProvider.food("food", Collections.singletonList(new ItemStack(Items.wheat)), tooltip);
+                break;
+            case "egg":
+                AnimalProvider.egg(4200, tooltip);
                 break;
             case "frame":
                 tooltip.property(tr("item"), new ItemStack(Items.diamond).getDisplayName());
@@ -128,6 +187,12 @@ final class Samples {
                 break;
             default:
         }
+    }
+
+    /** A chest if Applied Energistics is not there or has another name for it. */
+    private static ItemStack cell(String name) {
+        Item item = GameRegistry.findItem("appliedenergistics2", "item." + name);
+        return item == null ? new ItemStack(Blocks.chest) : new ItemStack(item);
     }
 
     private static String tr(String key) {

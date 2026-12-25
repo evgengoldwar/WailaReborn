@@ -4,6 +4,7 @@ import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import wailareborn.api.WailaRebornApi;
+import wailareborn.compat.AppliedEnergisticsData;
 import wailareborn.compat.GregTechData;
 import wailareborn.compat.WailaData;
 import wailareborn.network.Network;
@@ -21,6 +22,9 @@ public class CommonProxy {
     public void init(FMLInitializationEvent event) {
         if (Loader.isModLoaded("gregtech")) {
             WailaRebornApi.registerTileDataProvider(new GregTechData());
+        }
+        if (Loader.isModLoaded("appliedenergistics2")) {
+            WailaRebornApi.registerTileDataProvider(new AppliedEnergisticsData());
         }
         if (Loader.isModLoaded("Waila")) {
             WailaRebornApi.registerTileDataProvider(WailaData::writeTile);

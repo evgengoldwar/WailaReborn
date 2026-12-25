@@ -151,19 +151,14 @@ public class RowsScreen extends GuiScreen {
             }
             Rows.sort(seen);
             lines.clear();
-            for (Row row : seen) lines.add(new Line(row.mod, seen, row));
+            for (Row row : seen) lines.add(new Line(row.group(), seen, row));
             placeScrollBar();
             return;
         } else {
             for (Row row : Rows.all(kind)) if (tab == Tab.ALL || row.isChanged()) group(groups, row, query);
         }
         List<String> mods = new ArrayList<>(groups.keySet());
-        // Ours first, the others by name.
-        mods.sort((a, b) -> {
-            if (a.equals(Rows.OURS) != b.equals(Rows.OURS)) return a.equals(Rows.OURS) ? -1 : 1;
-            return Rows.modName(a)
-                .compareToIgnoreCase(Rows.modName(b));
-        });
+        mods.sort(Rows::compareGroups);
         lines.clear();
         for (String mod : mods) {
             List<Row> group = groups.get(mod);
@@ -180,7 +175,7 @@ public class RowsScreen extends GuiScreen {
 
     private static void group(Map<String, List<Row>> groups, Row row, String query) {
         if (!matches(row, query)) return;
-        groups.computeIfAbsent(row.mod, mod -> new ArrayList<>())
+        groups.computeIfAbsent(row.group(), mod -> new ArrayList<>())
             .add(row);
     }
 
@@ -188,7 +183,7 @@ public class RowsScreen extends GuiScreen {
         return row.label()
             .toLowerCase(Locale.ROOT)
             .contains(query)
-            || Rows.modName(row.mod)
+            || Rows.modName(row.group())
                 .toLowerCase(Locale.ROOT)
                 .contains(query);
     }

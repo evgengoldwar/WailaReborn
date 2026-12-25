@@ -15,6 +15,7 @@ import net.minecraft.entity.item.EntityItemFrame;
 import net.minecraft.entity.item.EntityMinecart;
 import net.minecraft.entity.monster.IMob;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.init.Blocks;
 import net.minecraft.item.EnumRarity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -126,12 +127,13 @@ final class Target {
      * Example for the settings. The rows of the tooltip are up to the caller.
      *
      * @param title null for the name of the block
+     * @param icon  whether to draw the item, for blocks that cannot be drawn without a place in the world
      */
-    private Target(Block block, int meta, ItemStack stack, String title, Rows.Kind kind) {
+    private Target(Block block, int meta, ItemStack stack, String title, Rows.Kind kind, boolean icon) {
         tooltip = new Tooltip(kind);
         this.stack = stack;
         entity = null;
-        blocks = new IsolatedBlocks(block, meta);
+        blocks = icon ? new IsolatedBlocks(Blocks.air, 0) : new IsolatedBlocks(block, meta);
         this.title = title == null ? blockName(block, stack) : title;
         key = "example" + Block.getIdFromBlock(block) + this.title;
         look = key;
@@ -143,12 +145,17 @@ final class Target {
     }
 
     static Target example(Block block, int meta, ItemStack stack) {
-        return new Target(block, meta, stack, null, Rows.kindOf(block));
+        return new Target(block, meta, stack, null, Rows.kindOf(block), false);
+    }
+
+    /** @param title null for the name of the item */
+    static Target exampleIcon(Block block, String title) {
+        return new Target(block, 0, new ItemStack(block), title, Rows.Kind.BLOCK, true);
     }
 
     /** @param kind list that the rows of the tooltip are from */
-    static Target example(Block block, String title, Rows.Kind kind) {
-        return new Target(block, 0, null, title, kind);
+    static Target example(Block block, int meta, String title, Rows.Kind kind) {
+        return new Target(block, meta, null, title, kind, false);
     }
 
     static Target example(Entity entity) {

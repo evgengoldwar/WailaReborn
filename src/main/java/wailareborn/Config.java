@@ -56,6 +56,8 @@ public class Config {
 
     public static boolean sendInventories = true;
     public static boolean sendEffects = true;
+    public static boolean sendAnimals = true;
+    public static boolean sendNetworks = true;
 
     public static void synchronizeConfiguration(File configFile) {
         configuration = new Configuration(configFile);
@@ -165,6 +167,16 @@ public class Config {
             true,
             "Let players see the contents of containers without opening them");
         sendEffects = c.getBoolean("sendEffects", SERVER, true, "Let players see potion effects of mobs");
+        sendAnimals = c.getBoolean(
+            "sendAnimals",
+            SERVER,
+            true,
+            "Let players see whether animals look for a partner and when chickens lay an egg");
+        sendNetworks = c.getBoolean(
+            "sendNetworks",
+            SERVER,
+            true,
+            "Let players see channels, energy, cells and crafting of ME networks");
 
         for (String category : new String[] { CLIENT, SERVER }) {
             c.setCategoryLanguageKey(category, "wailareborn.config." + category);

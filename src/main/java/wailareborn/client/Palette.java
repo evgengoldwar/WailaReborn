@@ -4,16 +4,12 @@ import java.nio.ByteBuffer;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import net.minecraft.client.renderer.OpenGlHelper;
-import net.minecraft.client.shader.Framebuffer;
 import net.minecraft.entity.EntityLivingBase;
-
-import org.lwjgl.BufferUtils;
-import org.lwjgl.opengl.GL11;
 
 import wailareborn.Errors;
 import wailareborn.client.render.Draw;
 import wailareborn.client.render.ModelRenderer;
+import wailareborn.client.render.Offscreen;
 
 /**
  * The two main colours of a block or mob. They are read from a small invisible picture of its model, because many mods
@@ -26,8 +22,7 @@ final class Palette {
     private static final long MAX_AGE = 3000;
     private static final int MAX_ENTRIES = 200;
     private static final int HUES = 24;
-    /** Same value in OpenGL 3.0 and in the extensions that came before. */
-    private static final int GL_FRAMEBUFFER_BINDING = 0x8CA6;
+    private static final Offscreen PICTURE = new Offscreen(SIZE);
 
     private static final Map<String, Palette> CACHE = new LinkedHashMap<String, Palette>(16, 0.75f, true) {
 
@@ -36,7 +31,6 @@ final class Palette {
             return size() > MAX_ENTRIES;
         }
     };
-    private static Framebuffer buffer;
     private static ByteBuffer pixels;
     private static boolean broken;
 
@@ -56,7 +50,7 @@ final class Palette {
             boolean red = target.entity instanceof EntityLivingBase && ((EntityLivingBase) target.entity).hurtTime > 0;
             if (red || System.currentTimeMillis() - known.time < MAX_AGE) return known;
         }
-        if (broken || !OpenGlHelper.isFramebufferEnabled()) return null;
+        if (broken || !Offscreen.isSupported()) return null;
         try {
             picture(target, partial);
         } catch (Exception | LinkageError e) {
@@ -69,47 +63,21 @@ final class Palette {
         return palette;
     }
 
-    /** Draws the model into our own buffer and reads the result. */
+    /** Draws the model where nobody sees it and reads the result. */
     private static void picture(Target target, float partial) {
-        int before = GL11.glGetInteger(GL_FRAMEBUFFER_BINDING);
-        GL11.glPushAttrib(GL11.GL_ALL_ATTRIB_BITS);
-        GL11.glMatrixMode(GL11.GL_PROJECTION);
-        GL11.glPushMatrix();
-        GL11.glLoadIdentity();
-        GL11.glOrtho(0, SIZE, SIZE, 0, 1000, 3000);
-        GL11.glMatrixMode(GL11.GL_MODELVIEW);
-        GL11.glPushMatrix();
-        GL11.glLoadIdentity();
-        GL11.glTranslatef(0, 0, -2000);
+        if (target.entity != null) ModelRenderer.measure(target.entity, partial);
         ModelRenderer.still = true;
         try {
-            GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            GL11.glDisable(GL11.GL_LIGHTING);
-            GL11.glDepthMask(true);
-            GL11.glColorMask(true, true, true, true);
-            if (buffer == null) {
-                buffer = new Framebuffer(SIZE, SIZE, true);
-                buffer.setFramebufferColor(0, 0, 0, 0);
-                pixels = BufferUtils.createByteBuffer(SIZE * SIZE * 4);
-            }
-            buffer.framebufferClear();
-            buffer.bindFramebuffer(true);
-            float middle = SIZE / 2f, size = SIZE - 2;
-            if (target.entity != null) {
-                ModelRenderer.entity(target.entity, middle, middle, size, partial);
-            } else {
-                ModelRenderer.block(target.blocks, target.stack, middle, middle, size, partial);
-            }
-            pixels.clear();
-            GL11.glReadPixels(0, 0, SIZE, SIZE, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixels);
+            pixels = PICTURE.draw(() -> {
+                float middle = SIZE / 2f, size = SIZE - 2;
+                if (target.entity != null) {
+                    ModelRenderer.entity(target.entity, middle, middle, size, partial);
+                } else {
+                    ModelRenderer.block(target.blocks, target.stack, middle, middle, size, partial);
+                }
+            });
         } finally {
             ModelRenderer.still = false;
-            OpenGlHelper.func_153171_g(OpenGlHelper.field_153198_e, before);
-            GL11.glMatrixMode(GL11.GL_PROJECTION);
-            GL11.glPopMatrix();
-            GL11.glMatrixMode(GL11.GL_MODELVIEW);
-            GL11.glPopMatrix();
-            GL11.glPopAttrib();
         }
     }
 

@@ -4,9 +4,12 @@ import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
 import wailareborn.api.WailaRebornApi;
 import wailareborn.client.ClientHandler;
+import wailareborn.client.provider.AnimalProvider;
 import wailareborn.client.provider.FluidBlockProvider;
 import wailareborn.client.provider.FluidProvider;
 import wailareborn.client.provider.GregTechProvider;
+import wailareborn.client.provider.NetworkProvider;
+import wailareborn.client.provider.PlantProvider;
 import wailareborn.client.provider.VanillaBlockProvider;
 import wailareborn.client.provider.VanillaEntityProvider;
 import wailareborn.compat.WailaProvider;
@@ -20,8 +23,11 @@ public class ClientProxy extends CommonProxy {
         WailaRebornApi.registerBlockProvider(new FluidProvider());
         WailaRebornApi.registerBlockProvider(new FluidBlockProvider());
         WailaRebornApi.registerBlockProvider(new GregTechProvider());
+        WailaRebornApi.registerBlockProvider(new NetworkProvider());
+        WailaRebornApi.registerBlockProvider(new PlantProvider());
         WailaRebornApi.registerBlockProvider(new VanillaBlockProvider());
         WailaRebornApi.registerEntityProvider(new VanillaEntityProvider());
+        WailaRebornApi.registerEntityProvider(new AnimalProvider());
         if (Loader.isModLoaded("Waila")) {
             WailaProvider waila = new WailaProvider();
             WailaRebornApi.registerBlockProvider(waila);
