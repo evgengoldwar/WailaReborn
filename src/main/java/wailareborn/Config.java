@@ -29,6 +29,7 @@ public class Config {
     public static boolean showModName = true;
     public static boolean showHarvest = true;
     public static boolean showBreakProgress = true;
+    public static boolean showMachineInfo = true;
     public static float extraReach = 0f;
     public static boolean hideWaila = true;
 
@@ -82,6 +83,11 @@ public class Config {
         showModName = c.getBoolean("showModName", CLIENT, true, "Show which mod the block or mob is from");
         showHarvest = c.getBoolean("showHarvest", CLIENT, true, "Show the tool needed to harvest the block");
         showBreakProgress = c.getBoolean("showBreakProgress", CLIENT, true, "Show mining progress");
+        showMachineInfo = c.getBoolean(
+            "showMachineInfo",
+            CLIENT,
+            true,
+            "Show what GregTech multiblocks and their hatches tell about themselves, needs Waila");
         extraReach = c.getFloat("extraReach", CLIENT, 0f, 0f, 32f, "Look further than you can reach, in blocks");
 
         hideWaila = c.getBoolean("hideWaila", CLIENT, true, "Hide the tooltip of the original Waila while ours is on");

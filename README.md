@@ -7,6 +7,7 @@ Tooltip for Minecraft 1.7.10 (Forge) that shows what you are looking at, in the 
 - Contents of chests, furnace and brewing progress, fluid tanks, crop growth, redstone state
 - GregTech: stored energy and recipe progress
 - Tool needed to harvest the block and mining progress
+- Everything GregTech multiblocks and hatches add to Waila: mode, parallels, efficiency, outputs (needs Waila installed)
 - Four themes (`dark`, `vanilla`, `light`, `neon`), smooth animations, English and Russian
 
 `Numpad 0` opens the settings, where the tooltip can be dragged into place and every change is visible at once. `Numpad 1` shows or hides the tooltip.

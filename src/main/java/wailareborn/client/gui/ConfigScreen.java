@@ -62,6 +62,7 @@ public class ConfigScreen extends GuiScreen {
         rows.add(new SettingRow.Toggle(client, "showFluids"));
         rows.add(new SettingRow.Toggle(client, "showHarvest"));
         rows.add(new SettingRow.Toggle(client, "showBreakProgress"));
+        rows.add(new SettingRow.Toggle(client, "showMachineInfo"));
         rows.add(new SettingRow.Toggle(client, "showModName"));
         rows.add(new SettingRow.Title("position"));
         rows.add(new SettingRow.Slider(client, "anchorX", 0.01, "%.0f%%", 100));

@@ -34,7 +34,7 @@
  * For more details, see https://docs.gradle.org/8.0.1/userguide/java_library_plugin.html#sec:java_library_configurations_graph
  */
 dependencies {
-    // For the mixin that hides its tooltip.
+    // For the mixin that hides its tooltip, and for the lines that GregTech adds to it.
     compileOnly("com.github.GTNewHorizons:waila:1.20.4:dev") { transitive = false }
 
     // Only for test runs, not needed by the mod itself.
