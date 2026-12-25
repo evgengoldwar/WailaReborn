@@ -20,12 +20,10 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntityMobSpawner;
 import net.minecraftforge.common.util.Constants;
-import net.minecraftforge.fluids.FluidStack;
 
 import wailareborn.api.BlockContext;
 import wailareborn.api.IBlockProvider;
 import wailareborn.api.Tooltip;
-import wailareborn.client.element.FluidElement;
 import wailareborn.client.element.FurnaceElement;
 
 public class VanillaBlockProvider implements IBlockProvider {
@@ -84,9 +82,11 @@ public class VanillaBlockProvider implements IBlockProvider {
         NBTTagCompound data = c.serverData;
         if (data.hasKey("furnace")) {
             furnace(data.getCompoundTag("furnace"), tooltip);
-        } else if (data.hasKey("items") && !GregTechProvider.showsRecipe(data)) {
+        } else if (data.hasKey("items") && !GregTechProvider.showsSlots(data)) {
             NBTTagList items = data.getTagList("items", Constants.NBT.TAG_COMPOUND);
             List<ItemStack> stacks = new ArrayList<>();
+            ItemStack circuit = GregTechProvider.circuit(data);
+            if (circuit != null) stacks.add(circuit);
             for (int i = 0; i < items.tagCount(); i++) {
                 ItemStack stack = stack(items.getCompoundTagAt(i));
                 if (stack != null) stacks.add(stack);
@@ -117,19 +117,6 @@ public class VanillaBlockProvider implements IBlockProvider {
                     record.getItem() instanceof ItemRecord ? ((ItemRecord) record.getItem()).getRecordNameLocal()
                         : record.getDisplayName(),
                     0x5CE6FF);
-            }
-        }
-
-        NBTTagList tanks = data.getTagList("tanks", Constants.NBT.TAG_COMPOUND);
-        for (int i = 0; i < tanks.tagCount(); i++) {
-            NBTTagCompound tag = tanks.getCompoundTagAt(i);
-            int capacity = tag.getInteger("capacity");
-            FluidStack fluid = FluidStack.loadFluidStackFromNBT(tag);
-            if (fluid == null || fluid.amount <= 0) {
-                tooltip.bar("tank" + i, 0, 0, tr("empty") + ", " + capacity + " mB");
-            } else {
-                String label = fluid.getLocalizedName() + " " + fluid.amount + " / " + capacity + " mB";
-                tooltip.add(new FluidElement("tank" + i, fluid, capacity, label));
             }
         }
     }

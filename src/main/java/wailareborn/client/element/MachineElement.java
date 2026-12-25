@@ -1,0 +1,77 @@
+package wailareborn.client.element;
+
+import net.minecraft.item.ItemStack;
+
+import wailareborn.api.Element;
+import wailareborn.client.Animation;
+import wailareborn.client.render.Draw;
+
+/** Same look as {@link FurnaceElement} for any number of slots: circuit, input, an arrow that fills up, output. */
+public class MachineElement extends Element {
+
+    private static final int COLUMNS = 3;
+    private static final int SLOT = 18;
+    private static final int GAP = 4;
+
+    /** Always in front of the input, null if there is none. */
+    private final ItemStack circuit;
+    /** Empty slots are null. */
+    private final ItemStack[] inputs, outputs;
+    private final float progress;
+
+    public MachineElement(ItemStack circuit, ItemStack[] inputs, ItemStack[] outputs, float progress) {
+        this.circuit = circuit;
+        this.inputs = inputs;
+        this.outputs = outputs;
+        this.progress = progress;
+    }
+
+    private static int width(ItemStack[] slots) {
+        return Math.min(COLUMNS, slots.length) * SLOT;
+    }
+
+    private static int rows(ItemStack[] slots) {
+        return (slots.length + COLUMNS - 1) / COLUMNS;
+    }
+
+    private int inputLeft() {
+        return circuit == null ? 0 : SLOT + GAP;
+    }
+
+    private int arrowLeft() {
+        return inputLeft() + width(inputs) + (inputs.length == 0 ? 0 : GAP);
+    }
+
+    private int outputLeft() {
+        return arrowLeft() + FurnaceElement.ARROW + GAP;
+    }
+
+    @Override
+    public int getWidth() {
+        return outputLeft() + width(outputs);
+    }
+
+    @Override
+    public int getHeight() {
+        return Math.max(1, Math.max(rows(inputs), rows(outputs))) * SLOT + 2;
+    }
+
+    @Override
+    public void draw(int x, int y, int width, float alpha) {
+        int middle = y + getHeight() / 2;
+        if (circuit != null) FurnaceElement.slot(circuit, x, middle - SLOT / 2, alpha);
+        slots(inputs, x + inputLeft(), middle, alpha);
+        float left = x + arrowLeft();
+        FurnaceElement.arrow(left, middle, 1, Draw.fade(0x50808890, alpha));
+        FurnaceElement
+            .arrow(left, middle, Animation.smooth("machine.arrow", progress, 10), Draw.fade(0xFFFFA63D, alpha));
+        slots(outputs, x + outputLeft(), middle, alpha);
+    }
+
+    private static void slots(ItemStack[] slots, int x, int middle, float alpha) {
+        int top = middle - rows(slots) * SLOT / 2;
+        for (int i = 0; i < slots.length; i++) {
+            FurnaceElement.slot(slots[i], x + i % COLUMNS * SLOT, top + i / COLUMNS * SLOT, alpha);
+        }
+    }
+}

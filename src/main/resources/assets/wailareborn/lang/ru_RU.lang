@@ -76,7 +76,6 @@ wailareborn.config.sendEffects=Эффекты зелий
 wailareborn.config.sendEffects.tooltip=Игроки видят эффекты зелий на мобах
 wailareborn.config.hideWaila=Скрывать старую Waila
 wailareborn.config.hideWaila.tooltip=Прятать её подсказку, пока включена эта
-wailareborn.ready=Готово
 wailareborn.recipe=Рецепт
 wailareborn.gui.look=Внешний вид
 wailareborn.gui.content=Что показывать

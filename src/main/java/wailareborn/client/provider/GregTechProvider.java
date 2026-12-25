@@ -2,8 +2,6 @@ package wailareborn.client.provider;
 
 import static wailareborn.client.provider.VanillaBlockProvider.tr;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.client.resources.I18n;
@@ -11,15 +9,12 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraftforge.common.util.Constants;
-import net.minecraftforge.fluids.FluidStack;
 
 import wailareborn.api.BlockContext;
 import wailareborn.api.IBlockProvider;
 import wailareborn.api.Tooltip;
 import wailareborn.client.element.BarElement;
-import wailareborn.client.element.LineElement;
-import wailareborn.client.element.RecipeElement;
-import wailareborn.client.render.Items;
+import wailareborn.client.element.MachineElement;
 
 /** Bars for the energy and recipe of GregTech machines. Does not use any GregTech classes. */
 public class GregTechProvider implements IBlockProvider {
@@ -46,58 +41,38 @@ public class GregTechProvider implements IBlockProvider {
                 + " / "
                 + I18n.format("wailareborn.seconds", seconds(max));
             tooltip.add(new BarElement("recipe", (float) progress / max, 0x3FA9F5, label).withoutTrail());
-            if (showsRecipe(context.serverData)) recipe(data, (float) progress / max, tooltip);
+        }
+
+        if (showsSlots(context.serverData)) {
+            ItemStack[] inputs = slots(data, "inputs"), outputs = slots(data, "outputs");
+            ItemStack circuit = circuit(context.serverData);
+            if (inputs.length + outputs.length > 0 || circuit != null) {
+                float part = progress > 0 ? (float) progress / max : 0;
+                tooltip.add(new MachineElement(circuit, inputs, outputs, part));
+            }
         }
     }
 
-    /** Whether the contents of the machine are already part of the recipe. */
-    static boolean showsRecipe(NBTTagCompound serverData) {
+    /** Whether the contents of the machine are drawn here and not as a plain grid of items. */
+    static boolean showsSlots(NBTTagCompound serverData) {
+        return serverData.getCompoundTag("gregtech")
+            .hasKey("inputs");
+    }
+
+    /** @return the circuit chosen in the GUI, or null */
+    static ItemStack circuit(NBTTagCompound serverData) {
         NBTTagCompound data = serverData.getCompoundTag("gregtech");
-        return data.getInteger("progress") > 0 && (data.hasKey("outputs") || data.hasKey("outputFluid"));
+        return data.hasKey("circuit") ? ItemStack.loadItemStackFromNBT(data.getCompoundTag("circuit")) : null;
     }
 
-    private static void recipe(NBTTagCompound data, float progress, Tooltip tooltip) {
-        List<ItemStack> outputs = stacks(data, "outputs");
-        FluidStack fluid = FluidStack.loadFluidStackFromNBT(data.getCompoundTag("outputFluid"));
-        ItemStack icon = ItemStack.loadItemStackFromNBT(data.getCompoundTag("outputFluidIcon"));
-        boolean hasFluid = fluid != null && icon != null;
-        if (hasFluid) {
-            icon.stackSize = fluid.amount;
-            outputs.add(icon);
-        }
-
-        if (outputs.size() == 1) {
-            ItemStack only = outputs.get(0);
-            String name = hasFluid ? fluid.getLocalizedName() : only.getDisplayName();
-            String amount = hasFluid ? fluid.amount + " mB" : "x " + only.stackSize;
-            // The amount is written next to the icon.
-            only.stackSize = 1;
-            tooltip.add(new RecipeElement(stacks(data, "inputs"), outputs, progress, name, amount));
-        } else if (!outputs.isEmpty()) {
-            tooltip.add(new RecipeElement(stacks(data, "inputs"), outputs, progress, null, null));
-        }
-
-        List<ItemStack> ready = stacks(data, "ready");
-        if (ready.isEmpty()) return;
-        LineElement line = new LineElement().text(tr("ready") + ": ");
-        for (ItemStack stack : ready) {
-            line.icon(stack)
-                .text(Items.shorten(stack.stackSize) + "  ");
-        }
-        tooltip.add(line);
-    }
-
-    private static List<ItemStack> stacks(NBTTagCompound data, String key) {
+    private static ItemStack[] slots(NBTTagCompound data, String key) {
         NBTTagList tags = data.getTagList(key, Constants.NBT.TAG_COMPOUND);
-        List<ItemStack> stacks = new ArrayList<>();
-        for (int i = 0; i < tags.tagCount(); i++) {
+        ItemStack[] slots = new ItemStack[tags.tagCount()];
+        for (int i = 0; i < slots.length; i++) {
             NBTTagCompound tag = tags.getCompoundTagAt(i);
-            ItemStack stack = ItemStack.loadItemStackFromNBT(tag);
-            if (stack == null) continue;
-            stack.stackSize = tag.getInteger("amount");
-            stacks.add(stack);
+            if (!tag.hasNoTags()) slots[i] = ItemStack.loadItemStackFromNBT(tag);
         }
-        return stacks;
+        return slots;
     }
 
     private static String seconds(int ticks) {

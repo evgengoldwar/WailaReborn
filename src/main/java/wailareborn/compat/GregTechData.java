@@ -1,22 +1,17 @@
 package wailareborn.compat;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.tileentity.TileEntity;
-import net.minecraftforge.fluids.FluidStack;
 
+import gregtech.api.interfaces.IConfigurationCircuitSupport;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
 import gregtech.api.metatileentity.implementations.MTEBasicBatteryBuffer;
 import gregtech.api.metatileentity.implementations.MTEBasicMachine;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
-import gregtech.api.util.GTUtility;
 import gregtech.common.tileentities.machines.multi.MTEBrickedBlastFurnace;
 import wailareborn.Config;
 import wailareborn.api.ITileDataProvider;
@@ -51,57 +46,46 @@ public class GregTechData implements ITileDataProvider {
             // Out of energy the recipe stands still, but the machine keeps its duration.
             if (base.isActive() && !basic.mStuttering) {
                 progress(tag, basic.mProgresstime, basic.mMaxProgresstime);
-                if (Config.sendInventories) recipe(tag, basic);
             }
+            if (Config.sendInventories) slots(tag, basic);
         } else if (machine instanceof MTEMultiBlockBase || machine instanceof MTEBrickedBlastFurnace) {
             progress(tag, base.getProgress(), base.getMaxProgress());
         }
+        if (Config.sendInventories) circuit(tag, machine);
         data.setTag(TAG, tag);
     }
 
-    /** What the running recipe will give. Chances are already rolled when a recipe starts, so this is exact. */
-    private static void recipe(NBTTagCompound tag, MTEBasicMachine machine) {
-        NBTTagList results = merge(Arrays.asList(machine.mOutputItems));
-        if (results.tagCount() > 0) tag.setTag("outputs", results);
-        FluidStack fluid = machine.mOutputFluid;
-        if (fluid != null && fluid.amount > 0) {
-            ItemStack icon = GTUtility.getFluidDisplayStack(fluid, false);
-            if (icon != null) {
-                tag.setTag("outputFluid", fluid.writeToNBT(new NBTTagCompound()));
-                tag.setTag("outputFluidIcon", icon.writeToNBT(new NBTTagCompound()));
-            }
-        }
-
-        List<ItemStack> inputs = new ArrayList<>(), ready = new ArrayList<>();
-        int firstInput = machine.getInputSlot(), firstOutput = machine.getOutputSlot();
-        for (int i = 0; i < machine.mInputSlotCount; i++) inputs.add(machine.getStackInSlot(firstInput + i));
-        for (int i = 0; i < machine.mOutputItems.length; i++) ready.add(machine.getStackInSlot(firstOutput + i));
-        tag.setTag("inputs", merge(inputs));
-        tag.setTag("ready", merge(ready));
+    /** Contents of the input and output slots, in order and with the empty ones. */
+    private static void slots(NBTTagCompound tag, MTEBasicMachine machine) {
+        NBTTagList inputs = slots(machine, machine.getInputSlot(), machine.mInputSlotCount);
+        // Data sticks and the like, only shown when there is one.
+        ItemStack special = machine.getStackInSlot(machine.getSpecialSlotIndex());
+        if (special != null && special.stackSize > 0) inputs.appendTag(special.writeToNBT(new NBTTagCompound()));
+        tag.setTag("inputs", inputs);
+        tag.setTag("outputs", slots(machine, machine.getOutputSlot(), machine.mOutputItems.length));
     }
 
-    private static NBTTagList merge(List<ItemStack> stacks) {
-        List<ItemStack> merged = new ArrayList<>();
-        for (ItemStack stack : stacks) {
-            if (stack == null || stack.getItem() == null || stack.stackSize <= 0) continue;
-            ItemStack same = null;
-            for (ItemStack other : merged) {
-                if (other.isItemEqual(stack) && ItemStack.areItemStackTagsEqual(other, stack)) same = other;
-            }
-            if (same == null) {
-                merged.add(stack.copy());
-            } else {
-                same.stackSize += stack.stackSize;
-            }
-        }
+    private static NBTTagList slots(IMetaTileEntity machine, int first, int count) {
         NBTTagList list = new NBTTagList();
-        for (ItemStack stack : merged) {
-            NBTTagCompound item = stack.writeToNBT(new NBTTagCompound());
-            // The vanilla count is a byte.
-            item.setInteger("amount", stack.stackSize);
-            list.appendTag(item);
+        for (int i = 0; i < count; i++) {
+            ItemStack stack = machine.getStackInSlot(first + i);
+            NBTTagCompound slot = new NBTTagCompound();
+            if (stack != null && stack.getItem() != null && stack.stackSize > 0) stack.writeToNBT(slot);
+            list.appendTag(slot);
         }
         return list;
+    }
+
+    /** The circuit chosen in the GUI of a machine or an input bus. Its stack size is 0, because it is no real item. */
+    private static void circuit(NBTTagCompound tag, IMetaTileEntity machine) {
+        if (!(machine instanceof IConfigurationCircuitSupport)) return;
+        IConfigurationCircuitSupport support = (IConfigurationCircuitSupport) machine;
+        if (!support.allowSelectCircuit()) return;
+        ItemStack circuit = machine.getStackInSlot(support.getCircuitSlot());
+        if (circuit == null || circuit.getItem() == null) return;
+        circuit = circuit.copy();
+        circuit.stackSize = 1;
+        tag.setTag("circuit", circuit.writeToNBT(new NBTTagCompound()));
     }
 
     private static void progress(NBTTagCompound tag, int progress, int max) {
