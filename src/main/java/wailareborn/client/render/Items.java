@@ -1,6 +1,7 @@
 package wailareborn.client.render;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.renderer.OpenGlHelper;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.client.renderer.entity.RenderItem;
@@ -35,7 +36,9 @@ public final class Items {
                 stack,
                 0,
                 0,
-                count == 1 ? null : shorten(count));
+                // With null the game would write the stack size, which can differ from the count.
+                count == 1 || count > 64 ? "" : Integer.toString(count));
+            if (count > 64) smallCount(mc.fontRenderer, shorten(count));
         } catch (Exception | LinkageError e) {
             Errors.report("icon of " + stack.getItem(), e);
         } finally {
@@ -43,10 +46,21 @@ public final class Items {
         }
     }
 
-    public static String shorten(int n) {
-        if (n < 1000) return Integer.toString(n);
-        if (n < 10000) return n / 1000 + "." + n % 1000 / 100 + "k";
-        if (n < 1000000) return n / 1000 + "k";
-        return n / 1000000 + "M";
+    /** Half the usual size, like in the terminals of Applied Energistics, so that large numbers fit into a slot. */
+    private static void smallCount(FontRenderer font, String text) {
+        GL11.glDisable(GL11.GL_LIGHTING);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GL11.glDisable(GL11.GL_BLEND);
+        GL11.glScalef(0.5f, 0.5f, 1);
+        font.drawStringWithShadow(text, 32 - font.getStringWidth(text), 23, 0xFFFFFF);
+    }
+
+    /** At most four characters. Rounds down, so that there is never less than shown. */
+    private static String shorten(int n) {
+        if (n < 10000) return Integer.toString(n);
+        if (n < 1000000) return n / 1000 + "K";
+        if (n < 10000000) return n / 1000000 + "." + n % 1000000 / 100000 + "M";
+        if (n < 1000000000) return n / 1000000 + "M";
+        return n / 1000000000 + "." + n % 1000000000 / 100000000 + "G";
     }
 }

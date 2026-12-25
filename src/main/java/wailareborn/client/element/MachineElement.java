@@ -1,26 +1,37 @@
 package wailareborn.client.element;
 
+import java.util.List;
+
 import net.minecraft.item.ItemStack;
 
 import wailareborn.api.Element;
 import wailareborn.client.Animation;
 import wailareborn.client.render.Draw;
 
-/** Same look as {@link FurnaceElement} for any number of slots: circuit, input, an arrow that fills up, output. */
+/**
+ * Same look as {@link FurnaceElement} for any number of slots: circuit and energy, input, an arrow that fills up,
+ * output.
+ */
 public class MachineElement extends Element {
 
     private static final int COLUMNS = 3;
     private static final int SLOT = 18;
     private static final int GAP = 4;
+    /** Same as the energy bar. */
+    private static final int ENERGY = 0xFFE8B923;
 
-    /** Always in front of the input, null if there is none. */
-    private final ItemStack circuit;
+    /** In front of the input, from top to bottom. */
+    private final List<ItemStack> extras;
+    /** The one of the extras that is outlined, may be null. */
+    private final ItemStack power;
     /** Empty slots are null. */
     private final ItemStack[] inputs, outputs;
     private final float progress;
 
-    public MachineElement(ItemStack circuit, ItemStack[] inputs, ItemStack[] outputs, float progress) {
-        this.circuit = circuit;
+    public MachineElement(List<ItemStack> extras, ItemStack power, ItemStack[] inputs, ItemStack[] outputs,
+        float progress) {
+        this.extras = extras;
+        this.power = power;
         this.inputs = inputs;
         this.outputs = outputs;
         this.progress = progress;
@@ -35,7 +46,11 @@ public class MachineElement extends Element {
     }
 
     private int inputLeft() {
-        return circuit == null ? 0 : SLOT + GAP;
+        return extras.isEmpty() ? 0 : (extras.size() + rows() - 1) / rows() * SLOT + GAP;
+    }
+
+    private int rows() {
+        return Math.max(1, Math.max(rows(inputs), rows(outputs)));
     }
 
     private int arrowLeft() {
@@ -53,13 +68,21 @@ public class MachineElement extends Element {
 
     @Override
     public int getHeight() {
-        return Math.max(1, Math.max(rows(inputs), rows(outputs))) * SLOT + 2;
+        return rows() * SLOT + 2;
     }
 
     @Override
     public void draw(int x, int y, int width, float alpha) {
         int middle = y + getHeight() / 2;
-        if (circuit != null) FurnaceElement.slot(circuit, x, middle - SLOT / 2, alpha);
+        int extraTop = middle - Math.min(rows(), extras.size()) * SLOT / 2;
+        for (int i = 0; i < extras.size(); i++) {
+            int slotX = x + i / rows() * SLOT, slotY = extraTop + i % rows() * SLOT;
+            FurnaceElement.slot(extras.get(i), slotX, slotY, alpha);
+            if (extras.get(i) == power) {
+                int color = Draw.fade(ENERGY, alpha * 0.8f);
+                Draw.border(slotX, slotY, SLOT - 1, SLOT - 1, 2, 0.75f, color, color);
+            }
+        }
         slots(inputs, x + inputLeft(), middle, alpha);
         float left = x + arrowLeft();
         FurnaceElement.arrow(left, middle, 1, Draw.fade(0x50808890, alpha));

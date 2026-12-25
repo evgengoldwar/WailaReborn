@@ -2,6 +2,8 @@ package wailareborn.client.provider;
 
 import static wailareborn.client.provider.VanillaBlockProvider.tr;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import net.minecraft.client.resources.I18n;
@@ -45,10 +47,15 @@ public class GregTechProvider implements IBlockProvider {
 
         if (showsSlots(context.serverData)) {
             ItemStack[] inputs = slots(data, "inputs"), outputs = slots(data, "outputs");
-            ItemStack circuit = circuit(context.serverData);
-            if (inputs.length + outputs.length > 0 || circuit != null) {
+            List<ItemStack> extras = new ArrayList<>();
+            ItemStack circuit = circuit(context.serverData), special = single(data, "special"),
+                power = single(data, "power");
+            if (circuit != null) extras.add(circuit);
+            if (special != null) extras.add(special);
+            if (power != null) extras.add(power);
+            if (inputs.length + outputs.length + extras.size() > 0) {
                 float part = progress > 0 ? (float) progress / max : 0;
-                tooltip.add(new MachineElement(circuit, inputs, outputs, part));
+                tooltip.add(new MachineElement(extras, power, inputs, outputs, part));
             }
         }
     }
@@ -61,8 +68,11 @@ public class GregTechProvider implements IBlockProvider {
 
     /** @return the circuit chosen in the GUI, or null */
     static ItemStack circuit(NBTTagCompound serverData) {
-        NBTTagCompound data = serverData.getCompoundTag("gregtech");
-        return data.hasKey("circuit") ? ItemStack.loadItemStackFromNBT(data.getCompoundTag("circuit")) : null;
+        return single(serverData.getCompoundTag("gregtech"), "circuit");
+    }
+
+    private static ItemStack single(NBTTagCompound data, String key) {
+        return data.hasKey(key) ? ItemStack.loadItemStackFromNBT(data.getCompoundTag(key)) : null;
     }
 
     private static ItemStack[] slots(NBTTagCompound data, String key) {

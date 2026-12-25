@@ -57,12 +57,16 @@ public class GregTechData implements ITileDataProvider {
 
     /** Contents of the input and output slots, in order and with the empty ones. */
     private static void slots(NBTTagCompound tag, MTEBasicMachine machine) {
-        NBTTagList inputs = slots(machine, machine.getInputSlot(), machine.mInputSlotCount);
-        // Data sticks and the like, only shown when there is one.
-        ItemStack special = machine.getStackInSlot(machine.getSpecialSlotIndex());
-        if (special != null && special.stackSize > 0) inputs.appendTag(special.writeToNBT(new NBTTagCompound()));
-        tag.setTag("inputs", inputs);
+        tag.setTag("inputs", slots(machine, machine.getInputSlot(), machine.mInputSlotCount));
+        // These two are only shown when there is something in them. The first is for data sticks and the like.
+        single(tag, "special", machine.getStackInSlot(machine.getSpecialSlotIndex()));
+        single(tag, "power", machine.getStackInSlot(machine.dechargerSlotStartIndex()));
         tag.setTag("outputs", slots(machine, machine.getOutputSlot(), machine.mOutputItems.length));
+    }
+
+    private static void single(NBTTagCompound tag, String key, ItemStack stack) {
+        if (stack == null || stack.getItem() == null || stack.stackSize <= 0) return;
+        tag.setTag(key, stack.writeToNBT(new NBTTagCompound()));
     }
 
     private static NBTTagList slots(IMetaTileEntity machine, int first, int count) {
