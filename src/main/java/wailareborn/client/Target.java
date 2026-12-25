@@ -184,8 +184,9 @@ final class Target {
 
     private static boolean canHarvest(Block block, EntityPlayer player, int meta) {
         try {
-            return ForgeHooks.canHarvestBlock(block, player, meta);
-        } catch (Exception e) {
+            return ForgeHooks.canHarvestBlock(block, player, meta)
+                && HarvestTool.allows(player.getCurrentEquippedItem(), block, meta);
+        } catch (Exception | LinkageError e) {
             Errors.report("harvest check of " + block.getUnlocalizedName(), e);
             return false;
         }

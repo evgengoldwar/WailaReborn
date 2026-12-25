@@ -7,8 +7,14 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
-/** Picks the icon of the simplest vanilla tool that suits a block. */
+import cpw.mods.fml.common.Loader;
+import wailareborn.Errors;
+import wailareborn.compat.GregTechTools;
+
+/** Picks the icon of the simplest tool that suits a block, from vanilla or else from GregTech. */
 final class HarvestTool {
+
+    private static final boolean GREGTECH = Loader.isModLoaded("gregtech");
 
     private static final Item[] PICKAXES = { Items.wooden_pickaxe, Items.stone_pickaxe, Items.iron_pickaxe,
         Items.diamond_pickaxe };
@@ -41,6 +47,17 @@ final class HarvestTool {
         if ("pickaxe".equals(tool)) return new ItemStack(PICKAXES[level]);
         if ("axe".equals(tool)) return new ItemStack(AXES[level]);
         if ("shovel".equals(tool)) return new ItemStack(SHOVELS[level]);
-        return null;
+        if (!GREGTECH) return null;
+        try {
+            return GregTechTools.find(block, meta);
+        } catch (Exception | LinkageError e) {
+            Errors.report("GregTech tool for " + block.getUnlocalizedName(), e);
+            return null;
+        }
+    }
+
+    /** @return false if the held item is a GregTech tool that is not for this block */
+    static boolean allows(ItemStack held, Block block, int meta) {
+        return !GREGTECH || held == null || GregTechTools.allows(held, block, meta);
     }
 }
