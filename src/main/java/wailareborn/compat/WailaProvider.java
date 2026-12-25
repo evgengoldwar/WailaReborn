@@ -15,6 +15,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.StatCollector;
 import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -47,6 +48,7 @@ public class WailaProvider implements IBlockProvider, IEntityProvider {
         Arrays.asList("lang:GT5U.waila.machine.input", "lang:GT5U.waila.machine.more_items"));
     /** Tells about tools, which we do with an icon. Hidden until the player turns it on. */
     private static final String HARVEST = "WailaHarvestability";
+    private static final String GREGTECH_PROBLEMS = "GT5U.waila.multiblock.status.has_problem";
     /** Such as "3.2s / 10s (32%)". */
     private static final Pattern RECIPE = Pattern.compile("[\\d.,\\s]+[st] ?/[\\d.,\\s]+[st].*");
 
@@ -63,6 +65,8 @@ public class WailaProvider implements IBlockProvider, IEntityProvider {
         final boolean quiet;
         private final IWailaCommonAccessor accessor;
         private final TipList<String, String> all = new TipList<>();
+        /** Text that is taken out of every line, or null. */
+        private String removed;
 
         /** @param quiet for tries with blocks that are not in a world, where errors are normal */
         Collector(IWailaCommonAccessor accessor, boolean quiet) {
@@ -81,6 +85,7 @@ public class WailaProvider implements IBlockProvider, IEntityProvider {
                 if (mod.equals(HARVEST)) standard = Rows.Mode.HIDE;
                 for (String raw : added) {
                     if (raw == null) continue;
+                    if (removed != null) raw = raw.replace(removed, "");
                     WailaLine line = new WailaLine(raw, "waila" + lines.size(), mod, standard, accessor);
                     if (line.id != null) lines.add(line);
                 }
@@ -113,6 +118,10 @@ public class WailaProvider implements IBlockProvider, IEntityProvider {
         WailaAccessor accessor = new WailaAccessor(context, data);
         ItemStack stack = context.stack;
         Collector collector = new Collector(accessor, quiet);
+        // The tools say it better. The efficiency is on the same line and stays.
+        Rows.Row problems = Rows.get(Rows.Kind.BLOCK, "problems");
+        if (problems.mode != Rows.Mode.HIDE && context.serverData.getCompoundTag("gregtech")
+            .hasKey("problems")) collector.removed = StatCollector.translateToLocal(GREGTECH_PROBLEMS);
 
         if (context.block instanceof IWailaBlock) {
             IWailaBlock block = (IWailaBlock) context.block;

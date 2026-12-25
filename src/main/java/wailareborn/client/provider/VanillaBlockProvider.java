@@ -25,6 +25,7 @@ import wailareborn.api.BlockContext;
 import wailareborn.api.IBlockProvider;
 import wailareborn.api.Tooltip;
 import wailareborn.client.element.FurnaceElement;
+import wailareborn.client.element.ItemsElement;
 
 public class VanillaBlockProvider implements IBlockProvider {
 
@@ -95,8 +96,10 @@ public class VanillaBlockProvider implements IBlockProvider {
                 ItemStack stack = stack(items.getCompoundTagAt(i));
                 if (stack != null) stacks.add(stack);
             }
-            tooltip.row("items")
-                .items(stacks);
+            if (!stacks.isEmpty()) {
+                tooltip.row("items")
+                    .add(new ItemsElement(stacks, data.getInteger("more")));
+            }
             int used = data.getInteger("used"), size = data.getInteger("size");
             if (used == 0) {
                 // Below an energy bar it would be unclear what is empty.

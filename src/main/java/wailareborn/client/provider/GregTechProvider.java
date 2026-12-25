@@ -15,8 +15,10 @@ import net.minecraftforge.common.util.Constants;
 import wailareborn.api.BlockContext;
 import wailareborn.api.IBlockProvider;
 import wailareborn.api.Tooltip;
+import wailareborn.client.HarvestTool;
 import wailareborn.client.element.BarElement;
 import wailareborn.client.element.MachineElement;
+import wailareborn.client.element.ToolsElement;
 
 /** Bars for the energy and recipe of GregTech machines. Does not use any GregTech classes. */
 public class GregTechProvider implements IBlockProvider {
@@ -33,6 +35,12 @@ public class GregTechProvider implements IBlockProvider {
             String label = (exact ? stored + " / " + capacity : compact(stored) + " / " + compact(capacity)) + " EU";
             tooltip.row("energy")
                 .add(new BarElement("eu", (float) ((double) stored / capacity), 0xE8B923, label).withoutTrail());
+        }
+
+        int problems = data.getInteger("problems");
+        if (problems != 0) {
+            tooltip.row("problems")
+                .add(new ToolsElement(tr("problems"), HarvestTool.maintenance(problems)));
         }
 
         int max = data.getInteger("maxProgress");

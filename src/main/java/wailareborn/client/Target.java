@@ -2,7 +2,6 @@ package wailareborn.client;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockCrops;
-import net.minecraft.block.BlockLiquid;
 import net.minecraft.block.BlockStem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.I18n;
@@ -26,7 +25,6 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.StatCollector;
 import net.minecraft.world.World;
 import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.fluids.IFluidBlock;
 
 import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.ModContainer;
@@ -54,7 +52,7 @@ final class Target {
     final String title;
     final String modName;
     final int accent;
-    final Tooltip tooltip = new Tooltip();
+    final Tooltip tooltip;
     /** Where to get server data from, null if there is none. */
     final RequestMessage request;
 
@@ -73,6 +71,7 @@ final class Target {
         int meta = world.getBlockMetadata(x, y, z);
         TileEntity tile = world.getTileEntity(x, y, z);
 
+        tooltip = new Tooltip(Rows.kindOf(block));
         entity = null;
         blocks = new IsolatedBlocks(world, x, y, z);
         stack = pick(world, player, hit, block, meta);
@@ -120,7 +119,7 @@ final class Target {
         tooltip.row(id);
         if (type.getName()
             .startsWith("wailareborn.")) return;
-        Rows.learn(id, Rows.modOf(type), type.getSimpleName(), type.getSimpleName(), Rows.Mode.SHOW);
+        Rows.learn(tooltip.getKind(), id, Rows.modOf(type), type.getSimpleName(), type.getSimpleName(), Rows.Mode.SHOW);
     }
 
     /**
@@ -128,7 +127,8 @@ final class Target {
      *
      * @param title null for the name of the block
      */
-    private Target(Block block, int meta, ItemStack stack, String title) {
+    private Target(Block block, int meta, ItemStack stack, String title, Rows.Kind kind) {
+        tooltip = new Tooltip(kind);
         this.stack = stack;
         entity = null;
         blocks = new IsolatedBlocks(block, meta);
@@ -143,31 +143,39 @@ final class Target {
     }
 
     static Target example(Block block, int meta, ItemStack stack) {
-        return new Target(block, meta, stack, null);
+        return new Target(block, meta, stack, null, Rows.kindOf(block));
     }
 
-    static Target example(Block block, String title) {
-        return new Target(block, 0, null, title);
+    /** @param kind list that the rows of the tooltip are from */
+    static Target example(Block block, String title, Rows.Kind kind) {
+        return new Target(block, 0, null, title, kind);
     }
 
     static Target example(Entity entity) {
-        return new Target(entity);
+        return new Target(entity, null);
     }
 
-    private Target(Entity entity) {
+    static Target example(Entity entity, String title) {
+        return new Target(entity, title);
+    }
+
+    /** @param example title of an example without any rows, or null for a real entity */
+    private Target(Entity entity, String example) {
+        tooltip = new Tooltip(Rows.Kind.MOB);
         this.entity = entity;
         blocks = null;
         stack = null;
         tool = null;
         harvestable = false;
         key = "entity" + entity.getEntityId();
-        title = entityName(entity);
+        title = example == null ? entityName(entity) : example;
         look = entity.getClass()
             .getName() + ","
             + title;
         modName = entityMod(entity);
         accent = entityAccent(entity);
-        request = RequestMessage.entity(entity.getEntityId());
+        request = example == null ? RequestMessage.entity(entity.getEntityId()) : null;
+        if (example != null) return;
         for (IEntityProvider provider : WailaRebornApi.ENTITY_PROVIDERS) {
             try {
                 name(provider);
@@ -192,7 +200,7 @@ final class Target {
                 IEntityMultiPart whole = ((EntityDragonPart) entity).entityDragonObj;
                 if (whole instanceof Entity) entity = (Entity) whole;
             }
-            return new Target(entity);
+            return new Target(entity, null);
         }
         if (hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK
             || mc.theWorld.isAirBlock(hit.blockX, hit.blockY, hit.blockZ)) return null;
@@ -200,7 +208,7 @@ final class Target {
     }
 
     private static boolean isFluid(Block block) {
-        return block instanceof BlockLiquid || block instanceof IFluidBlock;
+        return Rows.kindOf(block) == Rows.Kind.FLUID;
     }
 
     private static boolean canHarvest(Block block, EntityPlayer player, int meta) {

@@ -120,22 +120,22 @@ final class WailaLine {
     }
 
     /** Adds the line to the list in the settings. */
-    void learn() {
+    void learn(Rows.Kind kindOfTarget) {
         if (id == null) return;
         if (known != null) {
-            known.learn(standard);
+            known.learn(kindOfTarget, standard);
         } else if (plain.isEmpty() || isItem()) {
             String key = "wailareborn.line." + kind;
             String label = I18n.format(key);
             if (label.equals(key)) label = kind;
-            Rows.learn(id, mod, label, label, standard);
+            Rows.learn(kindOfTarget, id, mod, label, label, standard);
         } else {
-            Rows.learn(id, mod, plain.indexOf(':') > 0 ? name() + ": \u2026" : name(), colored, standard);
+            Rows.learn(kindOfTarget, id, mod, plain.indexOf(':') > 0 ? name() + ": \u2026" : name(), colored, standard);
         }
     }
 
     void add(Tooltip tooltip) {
-        learn();
+        learn(tooltip.getKind());
         tooltip.row(id);
         for (Element element : elements) tooltip.add(element);
     }

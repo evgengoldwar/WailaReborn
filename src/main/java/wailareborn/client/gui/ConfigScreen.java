@@ -43,17 +43,55 @@ public class ConfigScreen extends GuiScreen {
     private float grabX, grabY;
     private boolean snappedX, snappedY;
 
+    /** Whether these are the settings of the frame and animations instead of the main ones. */
+    private final boolean style;
+
     public ConfigScreen(GuiScreen parent) {
+        this(parent, false);
+    }
+
+    private ConfigScreen(GuiScreen parent, boolean style) {
         this.parent = parent;
+        this.style = style;
+        if (style) {
+            addStyle();
+        } else {
+            addMain();
+        }
+    }
+
+    private void addStyle() {
+        String client = Config.CLIENT;
+        rows.add(new SettingRow.Title("border"));
+        rows.add(new SettingRow.Choice(client, "borderMode"));
+        rows.add(new SettingRow.Choice(client, "borderDirection"));
+        rows.add(new SettingRow.Color(client, "borderColor1"));
+        rows.add(new SettingRow.Color(client, "borderColor2"));
+        rows.add(new SettingRow.Slider(client, "borderWidth", 0.25, "%.2f", 1));
+        rows.add(new SettingRow.Slider(client, "cornerRadius", 0.5, "%.1f", 1));
+        rows.add(new SettingRow.Slider(client, "borderGlow", 0.5, "%.1f", 1));
+        rows.add(new SettingRow.Title("background"));
+        rows.add(new SettingRow.Choice(client, "theme"));
+        rows.add(new SettingRow.Slider(client, "backgroundTint", 0.02, "%.0f%%", 100));
+        rows.add(new SettingRow.Slider(client, "backgroundOpacity", 0.05, "%.0f%%", 100));
+        rows.add(new SettingRow.Toggle(client, "separator"));
+        rows.add(new SettingRow.Toggle(client, "modelFrame"));
+        rows.add(new SettingRow.Title("animation"));
+        rows.add(new SettingRow.Toggle(client, "animations"));
+        rows.add(new SettingRow.Choice(client, "appearance"));
+        rows.add(new SettingRow.Choice(client, "contentAnimation"));
+        rows.add(new SettingRow.Slider(client, "animationSpeed", 0.05, "%.0f%%", 100));
+    }
+
+    private void addMain() {
         String client = Config.CLIENT, server = Config.SERVER;
         rows.add(new SettingRow.Toggle(client, "enabled"));
         rows.add(new SettingRow.Title("look"));
-        rows.add(new SettingRow.Choice(client, "theme"));
+        rows.add(new SettingRow.Link("style", () -> mc.displayGuiScreen(new ConfigScreen(this, true))));
         rows.add(new SettingRow.Slider(client, "scale", 0.05, "%.0f%%", 100));
         rows.add(new SettingRow.Toggle(client, "showModel"));
         rows.add(new SettingRow.Slider(client, "modelSize", 1, "%.0f", 1));
         rows.add(new SettingRow.Choice(client, "blockRotation"));
-        rows.add(new SettingRow.Toggle(client, "animations"));
         rows.add(new SettingRow.Title("content"));
         rows.add(new SettingRow.Toggle(client, "showEntities"));
         rows.add(new SettingRow.Toggle(client, "showFluids"));
@@ -61,6 +99,7 @@ public class ConfigScreen extends GuiScreen {
         rows.add(new SettingRow.Toggle(client, "showBreakProgress"));
         rows.add(new SettingRow.Toggle(client, "showModInfo"));
         rows.add(new SettingRow.Toggle(client, "showModName"));
+        rows.add(new SettingRow.Slider(client, "itemRows", 1, "%.0f", 1));
         rows.add(new SettingRow.Link("rows", () -> mc.displayGuiScreen(new RowsScreen(this))));
         rows.add(new SettingRow.Title("position"));
         rows.add(new SettingRow.Slider(client, "anchorX", 0.01, "%.0f%%", 100));
@@ -141,7 +180,8 @@ public class ConfigScreen extends GuiScreen {
         int edge = panelOnRight ? panelX : panelX + panelWidth - 1;
         drawRect(edge, 0, edge + 1, height, 0xFF2C3040);
 
-        fontRendererObj.drawStringWithShadow("WailaReborn", x, 8, 0xFFFFFFFF);
+        fontRendererObj
+            .drawStringWithShadow(style ? I18n.format("wailareborn.config.style") : "WailaReborn", x, 8, 0xFFFFFFFF);
         button(panelOnRight ? "<<" : ">>", x + w - 20, 4, 20, mouseX, mouseY, false, true);
         for (Preview.Example example : Preview.Example.values()) {
             button(
@@ -241,6 +281,15 @@ public class ConfigScreen extends GuiScreen {
         return null;
     }
 
+    private int topOf(SettingRow row) {
+        int y = HEADER - scrollBar.offset();
+        for (SettingRow other : rows) {
+            if (other == row) break;
+            y += other.height;
+        }
+        return y;
+    }
+
     // Input
 
     @Override
@@ -269,7 +318,13 @@ public class ConfigScreen extends GuiScreen {
             }
         }
         if (over(x, height - 19, half, mouseX, mouseY)) {
-            Config.resetClient();
+            if (style) {
+                List<String> names = new ArrayList<>();
+                for (SettingRow row : rows) if (row.category != null) names.add(row.name);
+                Config.reset(Config.CLIENT, names);
+            } else {
+                Config.resetClient();
+            }
             preview.update();
             return;
         }
@@ -284,6 +339,7 @@ public class ConfigScreen extends GuiScreen {
         SettingRow row = rowAt(mouseX, mouseY);
         if (row == null) return;
         held = row;
+        row.mouseY = mouseY - topOf(row);
         if (row.click(mouseX - x, w)) {
             showExampleFor(row);
             preview.update();
@@ -293,6 +349,12 @@ public class ConfigScreen extends GuiScreen {
     /** Switches to an example on which the changed setting can be seen. */
     private void showExampleFor(SettingRow row) {
         switch (row.name) {
+            case "animations":
+            case "appearance":
+            case "contentAnimation":
+            case "animationSpeed":
+                preview.replay();
+                break;
             case "showEntities":
                 preview.setExample(Preview.Example.MOB);
                 break;

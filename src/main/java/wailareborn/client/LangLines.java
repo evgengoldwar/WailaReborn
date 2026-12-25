@@ -75,8 +75,8 @@ public final class LangLines {
             return letters;
         }
 
-        public void learn(Rows.Mode standard) {
-            Rows.learn(id, mod, label, sample, standard);
+        public void learn(Rows.Kind kind, Rows.Mode standard) {
+            Rows.learn(kind, id, mod, label, sample, standard);
         }
     }
 
@@ -104,7 +104,7 @@ public final class LangLines {
     /** Adds all lines to the list in the settings. */
     static void learnAll() {
         load();
-        for (Line line : lines) line.learn(Rows.Mode.SHOW);
+        for (Line line : lines) line.learn(Rows.Kind.BLOCK, Rows.Mode.SHOW);
     }
 
     /** @return the line that the text was made from, or null */

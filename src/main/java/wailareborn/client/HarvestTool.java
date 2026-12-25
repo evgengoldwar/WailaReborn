@@ -1,5 +1,8 @@
 package wailareborn.client;
 
+import java.util.Arrays;
+import java.util.List;
+
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
 import net.minecraft.init.Blocks;
@@ -12,7 +15,7 @@ import wailareborn.Errors;
 import wailareborn.compat.GregTechTools;
 
 /** Picks the icon of the simplest tool that suits a block, from vanilla or else from GregTech. */
-final class HarvestTool {
+public final class HarvestTool {
 
     private static final boolean GREGTECH = Loader.isModLoaded("gregtech");
 
@@ -56,7 +59,13 @@ final class HarvestTool {
         }
     }
 
-    static void draw(ItemStack tool, float x, float y, float size) {
+    /** @return the tools that a GregTech multiblock has to be repaired with, or some example without GregTech */
+    public static List<ItemStack> maintenance(int problems) {
+        return GREGTECH ? GregTechTools.maintenance(problems)
+            : Arrays.asList(new ItemStack(Items.iron_axe), new ItemStack(Items.iron_pickaxe));
+    }
+
+    public static void draw(ItemStack tool, float x, float y, float size) {
         if (GREGTECH) {
             GregTechTools.draw(tool, x, y, size);
         } else {

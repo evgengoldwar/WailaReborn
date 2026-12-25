@@ -6,14 +6,19 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockLiquid;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.EnumChatFormatting;
+import net.minecraftforge.fluids.IFluidBlock;
 
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
@@ -32,6 +37,13 @@ import wailareborn.client.element.TextElement;
  */
 public final class Rows {
 
+    /** What a tooltip is about. Each has its own list of rows. */
+    public enum Kind {
+        BLOCK,
+        MOB,
+        FLUID
+    }
+
     public enum Mode {
         SHOW,
         /** Only while shift is held. */
@@ -42,6 +54,7 @@ public final class Rows {
     /** Saved as it is, so the names of the fields are part of the file format. */
     public static final class Row {
 
+        public Kind kind;
         public String id;
         /** Id of the mod that the row is from. */
         public String mod;
@@ -50,6 +63,14 @@ public final class Rows {
         public String sample;
         public Mode mode;
         private Mode standard;
+        /** Rows with a smaller number are higher up. Null until the player moves the row. */
+        private Double rank;
+        /** Used without a rank. Not saved, so that it can change between versions. */
+        private transient double standardRank = OTHER_RANK;
+
+        private double rank() {
+            return rank == null ? standardRank : rank;
+        }
 
         public String label() {
             return isOurs() ? I18n.format("wailareborn.row." + id) : label;
@@ -60,38 +81,89 @@ public final class Rows {
         }
 
         public boolean isChanged() {
-            return mode != standard;
+            return mode != standard || rank != null;
         }
     }
 
     public static final String OURS = "wailareborn";
-    /** In the order of the settings. Each has a name in the language files and an example in {@link Samples}. */
-    private static final String[] OUR_ROWS = { "fluids", "energy", "recipe", "machine", "furnace", "fuel", "items",
-        "slots", "growth", "redstone", "spawner", "brewing", "music", "registry", "health", "armor", "equipment",
-        "effects", "profession", "horse", "owner", "baby", "frame" };
+    /** From top to bottom. Each has a name in the language files and an example in {@link Samples}. */
+    private static final String[] BLOCK_ROWS = { "fluids", "energy", "problems", "recipe", "machine", "furnace", "fuel",
+        "growth", "redstone", "spawner", "items", "slots", "brewing", "music" };
+    private static final String[] MOB_ROWS = { "frame", "health", "armor", "profession", "horse", "owner", "baby",
+        "equipment", "effects" };
+    private static final String[] FLUID_ROWS = { "temperature", "density", "viscosity", "light" };
     /** Some mods write free text, which must not fill the list without end. */
     private static final int MAX_PER_MOD = 250;
     private static final int SAVE_INTERVAL = 600;
+    /** Rows of other mods are below ours and keep the order in which their mod wrote them. */
+    private static final double OTHER_RANK = 100000;
+    private static final int RANK_STEP = 1000;
 
-    private static final Map<String, Row> ROWS = new LinkedHashMap<>();
+    private static final Map<Kind, Map<String, Row>> ROWS = new EnumMap<>(Kind.class);
     private static final Map<Class<?>, String> OWNERS = new HashMap<>();
     private static boolean changed;
     private static int sinceSave;
     /** Row that the mouse is over in the settings. It is always drawn, so that one can see what it is. */
-    private static String highlighted;
+    private static Row highlighted;
 
     private Rows() {}
 
     // List
 
-    public static Collection<Row> all() {
+    public static Collection<Row> all(Kind kind) {
         load();
-        return ROWS.values();
+        return ROWS.get(kind)
+            .values();
     }
 
-    public static Row get(String id) {
+    /** @return null if there is no such row */
+    public static Row get(Kind kind, String id) {
         load();
-        return ROWS.get(id);
+        return ROWS.get(kind)
+            .get(id);
+    }
+
+    public static Kind kindOf(Block block) {
+        return block instanceof BlockLiquid || block instanceof IFluidBlock ? Kind.FLUID : Kind.BLOCK;
+    }
+
+    /** Sorts from top to bottom. Rows that were never moved keep their order among each other. */
+    public static void sort(List<Row> rows) {
+        rows.sort(Comparator.comparingDouble(Row::rank));
+    }
+
+    /**
+     * Moves a row to another place.
+     *
+     * @param rows  part of the list, sorted
+     * @param index where the row shall be in this part
+     */
+    public static void move(List<Row> rows, Row row, int index) {
+        List<Row> sorted = new ArrayList<>(rows);
+        sorted.remove(row);
+        sorted.add(index, row);
+        double above = index > 0 ? sorted.get(index - 1)
+            .rank() : Double.NEGATIVE_INFINITY;
+        double below = index + 1 < sorted.size() ? sorted.get(index + 1)
+            .rank() : Double.POSITIVE_INFINITY;
+        if (index == 0) {
+            row.rank = below == Double.POSITIVE_INFINITY ? row.rank() : below - 1;
+        } else if (below == Double.POSITIVE_INFINITY) {
+            row.rank = above + 1;
+        } else if (above + 0.001 < below) {
+            row.rank = (above + below) / 2;
+        } else {
+            // No room between two rows that were never moved, so everything below makes some.
+            row.rank = above + 1;
+            for (int i = index + 1; i < sorted.size(); i++) {
+                Row next = sorted.get(i);
+                double previous = sorted.get(i - 1)
+                    .rank();
+                if (next.rank() > previous) break;
+                next.rank = previous + 1;
+            }
+        }
+        changed = true;
     }
 
     /**
@@ -100,19 +172,21 @@ public final class Rows {
      * @param sample   text for the preview, may have formatting codes
      * @param standard what happens to the row until the player decides otherwise
      */
-    public static void learn(String id, String mod, String label, String sample, Mode standard) {
+    public static void learn(Kind kind, String id, String mod, String label, String sample, Mode standard) {
         load();
-        if (ROWS.containsKey(id)) return;
+        Map<String, Row> rows = ROWS.get(kind);
+        if (rows.containsKey(id)) return;
         int count = 0;
-        for (Row row : ROWS.values()) if (row.mod.equals(mod)) count++;
+        for (Row row : rows.values()) if (row.mod.equals(mod)) count++;
         if (count >= MAX_PER_MOD) return;
         Row row = new Row();
+        row.kind = kind;
         row.id = id;
         row.mod = mod;
         row.label = label;
         row.sample = sample;
         row.mode = row.standard = standard;
-        ROWS.put(id, row);
+        rows.put(id, row);
         changed = true;
     }
 
@@ -122,10 +196,10 @@ public final class Rows {
         changed = true;
     }
 
-    /** Forgets all decisions and the rows of other mods. */
-    public static void reset() {
-        ROWS.clear();
-        addOurs();
+    /** Forgets all decisions about one kind and the rows that other mods have there. */
+    public static void reset(Kind kind) {
+        load();
+        addOurs(kind);
         changed = true;
     }
 
@@ -182,16 +256,19 @@ public final class Rows {
     // Tooltip
 
     /** @param ids id of the row that each element belongs to */
-    public static List<Element> visible(List<Element> elements, List<String> ids) {
+    public static List<Element> visible(Kind kind, List<Element> elements, List<String> ids) {
+        List<Integer> order = new ArrayList<>(elements.size());
+        for (int i = 0; i < elements.size(); i++) order.add(i);
+        order.sort(Comparator.comparingDouble(i -> rank(get(kind, ids.get(i)))));
+
         List<Element> visible = new ArrayList<>(elements.size() + 1);
         int more = 0;
         boolean shift = GuiScreen.isShiftKeyDown();
-        for (int i = 0; i < elements.size(); i++) {
-            String id = ids.get(i);
-            Row row = get(id);
+        for (int i : order) {
+            Row row = get(kind, ids.get(i));
             Mode mode = row == null ? Mode.SHOW : row.mode;
             boolean shown = mode == Mode.SHOW || mode == Mode.SHIFT && shift;
-            if (id.equals(highlighted)) {
+            if (row != null && row == highlighted) {
                 visible.add(new HighlightElement(elements.get(i), !shown));
             } else if (shown) {
                 visible.add(elements.get(i));
@@ -206,8 +283,12 @@ public final class Rows {
         return visible;
     }
 
+    private static double rank(Row row) {
+        return row == null ? OTHER_RANK : row.rank();
+    }
+
     public static void highlight(Row row) {
-        highlighted = row == null ? null : row.id;
+        highlighted = row;
     }
 
     // File
@@ -221,10 +302,12 @@ public final class Rows {
         sinceSave = 0;
         if (!changed) return;
         changed = false;
+        List<Row> rows = new ArrayList<>();
+        for (Map<String, Row> kind : ROWS.values()) rows.addAll(kind.values());
         try {
             String json = new GsonBuilder().setPrettyPrinting()
                 .create()
-                .toJson(ROWS.values());
+                .toJson(rows);
             Files.write(file().toPath(), json.getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             Errors.report("saving rows", e);
@@ -233,7 +316,7 @@ public final class Rows {
 
     private static void load() {
         if (!ROWS.isEmpty()) return;
-        addOurs();
+        for (Kind kind : Kind.values()) addOurs(kind);
         File file = file();
         if (!file.exists()) return;
         try {
@@ -243,14 +326,20 @@ public final class Rows {
             if (saved == null) return;
             for (Row row : saved) {
                 if (row == null || row.id == null || row.mod == null || row.mode == null) continue;
+                // Files from before there was a list for each kind.
+                Kind kind = row.kind == null ? kindOfOurs(row.id) : row.kind;
+                Map<String, Row> rows = ROWS.get(kind);
                 if (row.isOurs()) {
-                    Row ours = ROWS.get(row.id);
-                    if (ours != null) ours.mode = row.mode;
+                    Row ours = rows.get(row.id);
+                    if (ours == null) continue;
+                    ours.mode = row.mode;
+                    ours.rank = row.rank;
                 } else {
+                    row.kind = kind;
                     if (row.standard == null) row.standard = Mode.SHOW;
                     if (row.label == null) row.label = row.id;
                     if (row.sample == null) row.sample = row.label;
-                    ROWS.put(row.id, row);
+                    rows.put(row.id, row);
                 }
             }
         } catch (IOException | JsonParseException e) {
@@ -258,14 +347,34 @@ public final class Rows {
         }
     }
 
-    private static void addOurs() {
-        for (String id : OUR_ROWS) {
-            Row row = new Row();
-            row.id = id;
-            row.mod = OURS;
-            row.mode = row.standard = Mode.SHOW;
-            ROWS.put(id, row);
+    private static Kind kindOfOurs(String id) {
+        for (Kind kind : Kind.values()) if (ROWS.get(kind)
+            .containsKey(id)) return kind;
+        return Kind.BLOCK;
+    }
+
+    /** Replaces the list with only our own rows. */
+    private static void addOurs(Kind kind) {
+        Map<String, Row> rows = new LinkedHashMap<>();
+        String[] ids = kind == Kind.BLOCK ? BLOCK_ROWS : kind == Kind.MOB ? MOB_ROWS : FLUID_ROWS;
+        double rank = 0;
+        for (String id : ids) {
+            boolean detail = id.equals("density") || id.equals("viscosity") || id.equals("light");
+            rows.put(id, ours(kind, id, detail ? Mode.SHIFT : Mode.SHOW, rank += RANK_STEP));
         }
+        // Belongs to the end, like in the tooltips of items.
+        if (kind != Kind.MOB) rows.put("registry", ours(kind, "registry", Mode.SHOW, OTHER_RANK * 2));
+        ROWS.put(kind, rows);
+    }
+
+    private static Row ours(Kind kind, String id, Mode mode, double rank) {
+        Row row = new Row();
+        row.kind = kind;
+        row.id = id;
+        row.mod = OURS;
+        row.mode = row.standard = mode;
+        row.standardRank = rank;
+        return row;
     }
 
     private static File file() {

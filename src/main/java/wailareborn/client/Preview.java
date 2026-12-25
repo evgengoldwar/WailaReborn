@@ -37,6 +37,7 @@ public final class Preview {
     private String rowsTitle;
     private Block rowsBlock;
     private boolean lastSeen;
+    private Rows.Kind kind = Rows.Kind.BLOCK;
 
     public Example getExample() {
         return example;
@@ -53,27 +54,39 @@ public final class Preview {
     }
 
     /** Shows what the player looked at before the settings were opened. */
-    public void showLastSeen() {
+    public void showLastSeen(Rows.Kind kind) {
+        this.kind = kind;
         lastSeen = true;
         rows = null;
         update();
     }
 
-    public static boolean hasLastSeen() {
-        return ClientHandler.lastSeen != null;
+    public static boolean hasLastSeen(Rows.Kind kind) {
+        return ClientHandler.LAST_SEEN.containsKey(kind);
+    }
+
+    /** What the player looked at right before the settings were opened. */
+    public static Rows.Kind lastKind() {
+        return ClientHandler.lastKind;
+    }
+
+    /** Lets the tooltip appear again. */
+    public void replay() {
+        overlay.replay();
     }
 
     /** Ids of the rows that the last seen block or mob has, also of the hidden ones. */
-    public static Set<String> lastSeenRows() {
-        return hasLastSeen() ? ClientHandler.lastSeen.tooltip.getRows() : Collections.<String>emptySet();
+    public static Set<String> lastSeenRows(Rows.Kind kind) {
+        return hasLastSeen(kind) ? ClientHandler.LAST_SEEN.get(kind).tooltip.getRows() : Collections.<String>emptySet();
     }
 
-    /** Shows an example of each row, on a block of the mod. */
-    public void showRows(String mod, List<Rows.Row> rows) {
+    /** Shows an example of each row, on a block of the mod or a zombie or water. */
+    public void showRows(Rows.Kind kind, String mod, List<Rows.Row> rows) {
         lastSeen = false;
+        this.kind = kind;
         this.rows = rows;
         rowsTitle = Rows.modName(mod);
-        rowsBlock = BLOCKS.computeIfAbsent(mod, Preview::findBlock);
+        rowsBlock = kind == Rows.Kind.FLUID ? Blocks.water : BLOCKS.computeIfAbsent(mod, Preview::findBlock);
         update();
     }
 
@@ -110,23 +123,22 @@ public final class Preview {
     }
 
     private Target create() {
-        if (lastSeen) return ClientHandler.lastSeen;
+        if (lastSeen) return ClientHandler.LAST_SEEN.get(kind);
         if (rows != null) {
-            Target target = Target.example(rowsBlock, rowsTitle);
+            boolean mob = kind == Rows.Kind.MOB && isAvailable(Example.MOB);
+            Target target = mob ? Target.example(zombie(), rowsTitle) : Target.example(rowsBlock, rowsTitle, kind);
             for (Rows.Row row : rows) Samples.add(row, target.tooltip);
             return target;
         }
         switch (example) {
             case MOB:
-                if (zombie == null) {
-                    zombie = new EntityZombie(Minecraft.getMinecraft().theWorld);
-                    zombie.setHealth(14);
-                    zombie.setCurrentItemOrArmor(0, new ItemStack(Items.iron_sword));
-                    zombie.setCurrentItemOrArmor(4, new ItemStack(Items.golden_helmet));
-                }
-                return Target.example(zombie);
+                return Target.example(zombie());
             case FLUID:
-                return Target.example(Blocks.water, 0, null);
+                Target water = Target.example(Blocks.water, 0, null);
+                for (Rows.Row row : Rows.all(Rows.Kind.FLUID)) {
+                    if (row.isOurs() && !row.id.equals("registry")) Samples.add(row, water.tooltip);
+                }
+                return water;
             default:
                 Target furnace = Target.example(Blocks.lit_furnace, 3, new ItemStack(Blocks.furnace));
                 ItemStack[] slots = { new ItemStack(Blocks.iron_ore, 12), new ItemStack(Items.coal, 7),
@@ -135,6 +147,16 @@ public final class Preview {
                     .add(new FurnaceElement(slots, Minecraft.getSystemTime() % 10000L / 10000f));
                 return furnace;
         }
+    }
+
+    private EntityZombie zombie() {
+        if (zombie == null) {
+            zombie = new EntityZombie(Minecraft.getMinecraft().theWorld);
+            zombie.setHealth(14);
+            zombie.setCurrentItemOrArmor(0, new ItemStack(Items.iron_sword));
+            zombie.setCurrentItemOrArmor(4, new ItemStack(Items.golden_helmet));
+        }
+        return zombie;
     }
 
     public void draw(ScaledResolution resolution, float partial) {

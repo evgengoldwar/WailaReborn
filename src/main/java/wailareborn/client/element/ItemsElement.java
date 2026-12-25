@@ -2,8 +2,11 @@ package wailareborn.client.element;
 
 import java.util.List;
 
+import net.minecraft.client.gui.GuiScreen;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
 
+import wailareborn.Config;
 import wailareborn.api.Element;
 import wailareborn.client.Theme;
 import wailareborn.client.render.Draw;
@@ -13,32 +16,70 @@ import wailareborn.client.render.Items;
 public class ItemsElement extends Element {
 
     private static final int COLUMNS = 9;
+    private static final int HINT = 10;
     private static final int SLOT = 18;
 
     private final List<ItemStack> stacks;
+    /** How many there are besides the stacks. */
+    private final int more;
 
     public ItemsElement(List<ItemStack> stacks) {
+        this(stacks, 0);
+    }
+
+    public ItemsElement(List<ItemStack> stacks, int more) {
         this.stacks = stacks;
+        this.more = more;
+    }
+
+    /** Everything while shift is held, otherwise as many rows as the settings allow. */
+    private int shown() {
+        return GuiScreen.isShiftKeyDown() ? stacks.size() : Math.min(stacks.size(), Config.itemRows * COLUMNS);
+    }
+
+    /** Many items are spread out, so that they do not go beyond the bottom of the screen. */
+    private int columns() {
+        int shown = shown();
+        return shown > Config.itemRows * COLUMNS && shown > 54 ? COLUMNS * 2 : COLUMNS;
+    }
+
+    /** @return null if everything is visible */
+    private String hint() {
+        int hidden = stacks.size() - shown();
+        if (hidden + more <= 0) return null;
+        return I18n.format(hidden > 0 ? "wailareborn.items.shift" : "wailareborn.items.more", hidden + more);
     }
 
     @Override
     public int getWidth() {
-        return Math.min(COLUMNS, stacks.size()) * SLOT;
+        String hint = hint();
+        return Math.max(
+            Math.min(columns(), shown()) * SLOT,
+            hint == null ? 0
+                : Draw.font()
+                    .getStringWidth(hint));
     }
 
     @Override
     public int getHeight() {
-        return (stacks.size() + COLUMNS - 1) / COLUMNS * SLOT + 2;
+        return gridHeight() + (hint() == null ? 0 : HINT);
+    }
+
+    private int gridHeight() {
+        return (shown() + columns() - 1) / columns() * SLOT + 2;
     }
 
     @Override
     public void draw(int x, int y, int width, float alpha) {
-        for (int i = 0; i < stacks.size(); i++) {
-            int left = x + i % COLUMNS * SLOT, top = y + i / COLUMNS * SLOT + 1;
+        int columns = columns();
+        for (int i = 0; i < shown(); i++) {
+            int left = x + i % columns * SLOT, top = y + i / columns * SLOT + 1;
             Draw.rounded(left, top, SLOT - 1, SLOT - 1, 2, Draw.fade(Theme.current().inset, alpha * 0.5f));
             ItemStack stack = stacks.get(i);
             // Icons cannot be made transparent, so they disappear halfway through the fade.
             if (alpha > 0.5f) Items.draw(stack, left + 0.5f, top + 0.5f, 16, stack.stackSize);
         }
+        String hint = hint();
+        if (hint != null) Draw.text(hint, x, y + gridHeight() + 1, Theme.current().text, alpha * 0.8f);
     }
 }

@@ -13,6 +13,8 @@ import wailareborn.api.Tooltip;
 import wailareborn.client.element.FluidElement;
 import wailareborn.client.element.FurnaceElement;
 import wailareborn.client.element.MachineElement;
+import wailareborn.client.element.ToolsElement;
+import wailareborn.client.provider.FluidBlockProvider;
 
 /** Examples of rows for the preview in the settings. */
 final class Samples {
@@ -31,6 +33,9 @@ final class Samples {
                 break;
             case "energy":
                 tooltip.bar("sample.energy", 0.6f, 0xE8B923, "314.57k / 524.28k EU");
+                break;
+            case "problems":
+                tooltip.add(new ToolsElement(tr("problems"), HarvestTool.maintenance(0b101001)));
                 break;
             case "recipe":
                 tooltip.bar("sample.recipe", 0.3f, 0x3FA9F5, tr("recipe") + ": 3.0 / " + seconds("10.0"));
@@ -108,6 +113,18 @@ final class Samples {
                 break;
             case "frame":
                 tooltip.property(tr("item"), new ItemStack(Items.diamond).getDisplayName());
+                break;
+            case "temperature":
+                tooltip.property(tr("temperature"), FluidBlockProvider.temperature(300));
+                break;
+            case "density":
+                tooltip.property(tr("density"), "1000");
+                break;
+            case "viscosity":
+                tooltip.property(tr("viscosity"), "1000");
+                break;
+            case "light":
+                tooltip.property(tr("light"), "15");
                 break;
             default:
         }

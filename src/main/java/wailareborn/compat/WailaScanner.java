@@ -19,6 +19,7 @@ import net.minecraft.world.World;
 import mcp.mobius.waila.api.IWailaBlock;
 import mcp.mobius.waila.api.impl.ModuleRegistrar;
 import wailareborn.api.BlockContext;
+import wailareborn.client.Rows;
 
 /**
  * Asks every mod for its Waila lines without having to look at each block: once for every kind of block and mob, and
@@ -89,12 +90,12 @@ public final class WailaScanner {
             tile,
             stack,
             new NBTTagCompound());
-        for (WailaLine line : WailaProvider.lines(context, new NBTTagCompound(), true)) line.learn();
+        for (WailaLine line : WailaProvider.lines(context, new NBTTagCompound(), true)) line.learn(Rows.kindOf(block));
     }
 
     private static void scan(String name, World world) {
         Entity entity = EntityList.createEntityByName(name, world);
         if (entity == null) return;
-        for (WailaLine line : WailaProvider.lines(entity, new NBTTagCompound(), true)) line.learn();
+        for (WailaLine line : WailaProvider.lines(entity, new NBTTagCompound(), true)) line.learn(Rows.Kind.MOB);
     }
 }

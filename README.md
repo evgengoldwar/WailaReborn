@@ -8,8 +8,9 @@ Tooltip for Minecraft 1.7.10 (Forge) that shows what you are looking at, in the 
 - GregTech: stored energy and recipe progress
 - Tool needed to harvest the block and mining progress
 - Everything other mods add to Waila (needs Waila installed)
-- Every row can be hidden or moved behind `Shift`, with a search that finds the rows of all installed mods
-- Four themes (`dark`, `vanilla`, `light`, `neon`), smooth animations, English and Russian
+- Every row can be hidden, moved behind `Shift` or dragged to another place, separately for blocks, mobs and fluids, with a search that finds the rows of all installed mods
+- Border with a gradient from the colours of the block or mob, or with your own colours, and four themes
+- Several animations to choose from, English and Russian
 
 `Numpad 0` opens the settings, where the tooltip can be dragged into place and every change is visible at once. `Numpad 1` shows or hides the tooltip.
 With the original Waila installed these are `Numpad 8` and `Numpad 9`, and its own tooltip is hidden (`hideWaila` in the settings).

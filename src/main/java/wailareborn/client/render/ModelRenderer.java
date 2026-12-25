@@ -42,6 +42,9 @@ public final class ModelRenderer {
 
     private static final Set<Object> BROKEN = Collections.newSetFromMap(new WeakHashMap<>());
 
+    /** Set while a model is drawn for its colours, which must not depend on the moment. */
+    public static boolean still;
+
     private ModelRenderer() {}
 
     /** @param x centre of the square, in the current coordinates */
@@ -88,7 +91,7 @@ public final class ModelRenderer {
         float scale = (float) (size / Math.max(diagonal, height));
         double centerX = (minX + maxX) / 2.0, centerY = (minY + maxY) / 2.0, centerZ = (minZ + maxZ) / 2.0;
 
-        boolean spin = Config.animations && "spin".equals(Config.blockRotation);
+        boolean spin = !still && Config.animations && "spin".equals(Config.blockRotation);
         float yaw = spin ? (Minecraft.getSystemTime() % 12000L) * 360f / 12000f : 45f;
 
         Minecraft mc = Minecraft.getMinecraft();
@@ -163,7 +166,7 @@ public final class ModelRenderer {
         }
         float scale = size * Math.min(0.98f / height, 0.7f / width);
         float time = (Minecraft.getSystemTime() % 8000L) / 8000f * (float) Math.PI * 2;
-        float sway = Config.animations ? MathHelper.sin(time) : 0;
+        float sway = Config.animations && !still ? MathHelper.sin(time) : 0;
 
         float yaw = entity.rotationYaw, prevYaw = entity.prevRotationYaw;
         float pitch = entity.rotationPitch, prevPitch = entity.prevRotationPitch;

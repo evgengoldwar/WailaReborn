@@ -50,9 +50,21 @@ public class GregTechData implements ITileDataProvider {
             if (Config.sendInventories) slots(tag, basic);
         } else if (machine instanceof MTEMultiBlockBase || machine instanceof MTEBrickedBlastFurnace) {
             progress(tag, base.getProgress(), base.getMaxProgress());
+            if (machine instanceof MTEMultiBlockBase) problems(tag, (MTEMultiBlockBase) machine);
         }
         if (Config.sendInventories) circuit(tag, machine);
         data.setTag(TAG, tag);
+    }
+
+    /** One bit for each tool that is needed for repairs, in the order of {@link GregTechTools#maintenance}. */
+    private static void problems(NBTTagCompound tag, MTEMultiBlockBase machine) {
+        if (!machine.mMachine || machine.getRepairStatus() == machine.getIdealStatus()) return;
+        int problems = (machine.mWrench ? 0 : 1) | (machine.mScrewdriver ? 0 : 2)
+            | (machine.mSoftMallet ? 0 : 4)
+            | (machine.mHardHammer ? 0 : 8)
+            | (machine.mSolderingTool ? 0 : 16)
+            | (machine.mCrowbar ? 0 : 32);
+        if (problems != 0) tag.setInteger("problems", problems);
     }
 
     /** Contents of the input and output slots, in order and with the empty ones. */

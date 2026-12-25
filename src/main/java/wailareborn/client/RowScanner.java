@@ -15,8 +15,7 @@ public final class RowScanner {
     private static final long NANOS_PER_TICK = 25_000_000;
 
     private final List<Runnable> jobs = new ArrayList<>();
-    private final int before = Rows.all()
-        .size();
+    private final int before = count();
     private int done;
 
     public RowScanner() {
@@ -49,8 +48,14 @@ public final class RowScanner {
         return (float) done / jobs.size();
     }
 
+    private static int count() {
+        int count = 0;
+        for (Rows.Kind kind : Rows.Kind.values()) count += Rows.all(kind)
+            .size();
+        return count;
+    }
+
     public int found() {
-        return Rows.all()
-            .size() - before;
+        return count() - before;
     }
 }

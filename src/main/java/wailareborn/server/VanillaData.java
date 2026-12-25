@@ -1,5 +1,6 @@
 package wailareborn.server;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -12,6 +13,7 @@ import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.CompressedStreamTools;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.potion.PotionEffect;
@@ -24,11 +26,14 @@ import net.minecraftforge.fluids.FluidTankInfo;
 import net.minecraftforge.fluids.IFluidHandler;
 
 import wailareborn.Config;
+import wailareborn.Errors;
 
 /** Data of vanilla tile entities and of everything that uses the vanilla inventory and Forge fluid interfaces. */
 public final class VanillaData {
 
-    private static final int MAX_ITEMS = 18;
+    private static final int MAX_ITEMS = 108;
+    /** Items can carry a lot of data, such as filled backpacks. */
+    private static final int MAX_ITEM_BYTES = 11000;
     private static final int MAX_TANKS = 4;
 
     private VanillaData() {}
@@ -76,7 +81,7 @@ public final class VanillaData {
         List<ItemStack> merged = new ArrayList<>();
         List<Integer> counts = new ArrayList<>();
         int size = inventory.getSizeInventory();
-        int used = 0;
+        int used = 0, more = 0;
         for (int slot = 0; slot < size; slot++) {
             ItemStack stack = inventory.getStackInSlot(slot);
             if (stack == null || stack.getItem() == null || stack.stackSize <= 0) continue;
@@ -91,6 +96,8 @@ public final class VanillaData {
             } else if (merged.size() < MAX_ITEMS) {
                 merged.add(stack);
                 counts.add(stack.stackSize);
+            } else {
+                more++;
             }
         }
         NBTTagList items = new NBTTagList();
@@ -101,9 +108,27 @@ public final class VanillaData {
             tag.setInteger("total", counts.get(i));
             items.appendTag(tag);
         }
+        while (items.tagCount() > 1 && size(items) > MAX_ITEM_BYTES) {
+            for (int i = items.tagCount() / 2; i > 0; i--) {
+                items.removeTag(items.tagCount() - 1);
+                more++;
+            }
+        }
         data.setTag("items", items);
+        data.setInteger("more", more);
         data.setInteger("used", used);
         data.setInteger("size", size);
+    }
+
+    private static int size(NBTTagList items) {
+        NBTTagCompound tag = new NBTTagCompound();
+        tag.setTag("items", items);
+        try {
+            return CompressedStreamTools.compress(tag).length;
+        } catch (IOException e) {
+            Errors.report("size of an inventory", e);
+            return 0;
+        }
     }
 
     private static void writeTanks(IFluidHandler handler, NBTTagCompound data) {

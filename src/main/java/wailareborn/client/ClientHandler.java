@@ -1,5 +1,8 @@
 package wailareborn.client;
 
+import java.util.EnumMap;
+import java.util.Map;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.settings.KeyBinding;
@@ -30,7 +33,8 @@ public final class ClientHandler {
     private static final boolean WAILA = Loader.isModLoaded("Waila");
 
     /** For the settings, which can show what the player looked at before opening them. */
-    static Target lastSeen;
+    static final Map<Rows.Kind, Target> LAST_SEEN = new EnumMap<>(Rows.Kind.class);
+    static Rows.Kind lastKind = Rows.Kind.BLOCK;
 
     private final KeyBinding openConfig = new KeyBinding(
         "key.wailareborn.config",
@@ -69,7 +73,10 @@ public final class ClientHandler {
         }
         Target target = Target.of(RayTrace.trace());
         overlay.setTarget(target);
-        if (target != null && mc.currentScreen == null) lastSeen = target;
+        if (target != null && mc.currentScreen == null) {
+            lastKind = target.tooltip.getKind();
+            LAST_SEEN.put(lastKind, target);
+        }
         request(target == null ? null : target.request);
     }
 
@@ -114,7 +121,7 @@ public final class ClientHandler {
     @SubscribeEvent
     public void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
         RemoteData.reset();
-        lastSeen = null;
+        LAST_SEEN.clear();
         Rows.save();
     }
 }

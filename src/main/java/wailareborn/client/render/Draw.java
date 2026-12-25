@@ -15,6 +15,15 @@ import wailareborn.client.Theme;
 public final class Draw {
 
     private static final int CORNER_STEPS = 6;
+    /** Extra points on every straight edge, for colours that change along it. */
+    private static final int EDGE_STEPS = 10;
+
+    /** Colour for each point of a rectangle. */
+    public interface Fill {
+
+        /** @param u from 0 at the left to 1 at the right, v is the same from top to bottom */
+        int at(float u, float v);
+    }
 
     private Draw() {}
 
@@ -86,6 +95,74 @@ public final class Draw {
         ring(x, y, w, h, r, 0, size, argb, argb, argb & 0xFFFFFF, argb & 0xFFFFFF);
     }
 
+    public static void rounded(float x, float y, float w, float h, float r, Fill fill) {
+        if (w <= 0 || h <= 0) return;
+        begin();
+        Tessellator t = Tessellator.instance;
+        t.startDrawing(GL11.GL_TRIANGLE_FAN);
+        color(t, fill.at(0.5f, 0.5f));
+        t.addVertex(x + w / 2, y + h / 2, 0);
+        for (int i = 0; i <= POINTS; i++) point(t, i, x, y, w, h, r, 0, fill, 1);
+        t.draw();
+        end();
+        ring(x, y, w, h, r, 0, 0.4f, fill, 1, 0);
+    }
+
+    public static void border(float x, float y, float w, float h, float r, float thickness, Fill fill) {
+        if (thickness <= 0) return;
+        ring(x, y, w, h, r, -thickness, 0, fill, 1, 1);
+        ring(x, y, w, h, r, 0, 0.4f, fill, 1, 0);
+        ring(x, y, w, h, r, -thickness - 0.4f, -thickness, fill, 0, 1);
+    }
+
+    public static void glow(float x, float y, float w, float h, float r, float size, Fill fill) {
+        if (size > 0) ring(x, y, w, h, r, 0, size, fill, 1, 0);
+    }
+
+    /** Rectangle with evenly spaced colours from left to right. */
+    public static void strip(float x, float y, float w, float h, int... colors) {
+        begin();
+        Tessellator t = Tessellator.instance;
+        t.startDrawing(GL11.GL_QUAD_STRIP);
+        for (int i = 0; i < colors.length; i++) {
+            float left = x + w * i / (colors.length - 1);
+            color(t, colors[i]);
+            t.addVertex(left, y, 0);
+            t.addVertex(left, y + h, 0);
+        }
+        t.draw();
+        end();
+    }
+
+    /** @return hue, saturation and brightness, all 0..1 */
+    public static float[] toHsv(int rgb) {
+        float r = (rgb >> 16 & 255) / 255f, g = (rgb >> 8 & 255) / 255f, b = (rgb & 255) / 255f;
+        float max = Math.max(r, Math.max(g, b)), range = max - Math.min(r, Math.min(g, b));
+        float hue = 0;
+        if (range > 0) {
+            if (max == r) hue = (g - b) / range;
+            else if (max == g) hue = (b - r) / range + 2;
+            else hue = (r - g) / range + 4;
+            hue = (hue / 6 + 1) % 1;
+        }
+        return new float[] { hue, max == 0 ? 0 : range / max, max };
+    }
+
+    /** @return RGB without alpha */
+    public static int hsv(float hue, float saturation, float brightness) {
+        hue = (hue - (float) Math.floor(hue)) * 6;
+        int result = 0;
+        for (int i = 0; i < 3; i++) {
+            // Red is strongest at 0, green at 2 and blue at 4.
+            float distance = Math.abs(hue - i * 2);
+            distance = Math.min(distance, 6 - distance);
+            float pure = MathHelper.clamp_float(2 - distance, 0, 1);
+            float value = brightness * (1 - saturation * (1 - pure));
+            result = result << 8 | (int) (MathHelper.clamp_float(value, 0, 1) * 255);
+        }
+        return result;
+    }
+
     /** Circle that fades from the centre to the edge. */
     public static void radial(float cx, float cy, float radius, int argb) {
         begin();
@@ -150,6 +227,54 @@ public final class Draw {
         }
         t.draw();
         end();
+    }
+
+    private static final int POINTS = 4 * (CORNER_STEPS + 1 + EDGE_STEPS);
+
+    private static void ring(float x, float y, float w, float h, float r, float inner, float outer, Fill fill,
+        float innerAlpha, float outerAlpha) {
+        begin();
+        Tessellator t = Tessellator.instance;
+        t.startDrawing(GL11.GL_QUAD_STRIP);
+        for (int i = 0; i <= POINTS; i++) {
+            point(t, i, x, y, w, h, r, inner, fill, innerAlpha);
+            point(t, i, x, y, w, h, r, outer, fill, outerAlpha);
+        }
+        t.draw();
+        end();
+    }
+
+    /** Like {@link #vertex}, but also with points along the edges. */
+    private static void point(Tessellator t, int i, float x, float y, float w, float h, float r, float grow, Fill fill,
+        float alpha) {
+        r = Math.min(r, Math.min(w, h) / 2);
+        int part = CORNER_STEPS + 1 + EDGE_STEPS;
+        i %= POINTS;
+        int corner = i / part, step = i % part;
+        double angle = Math.PI / 2 * (corner + (double) Math.min(step, CORNER_STEPS) / CORNER_STEPS);
+        float along = Math.max(0, step - CORNER_STEPS) / (EDGE_STEPS + 1f);
+        // Sharp corners cannot shrink around their centre, so the centre moves inwards.
+        float center = r - Math.min(0, r + grow);
+        float cx = centerX(corner, x, w, center), cy = centerY(corner, y, h, center);
+        if (along > 0) {
+            int next = (corner + 1) % 4;
+            cx += (centerX(next, x, w, center) - cx) * along;
+            cy += (centerY(next, y, h, center) - cy) * along;
+        }
+        double radius = Math.max(0, r + grow);
+        double px = cx + Math.cos(angle) * radius, py = cy + Math.sin(angle) * radius;
+        float u = MathHelper.clamp_float((float) (px - x) / w, 0, 1);
+        float v = MathHelper.clamp_float((float) (py - y) / h, 0, 1);
+        color(t, fade(fill.at(u, v), alpha));
+        t.addVertex(px, py, 0);
+    }
+
+    private static float centerX(int corner, float x, float w, float distance) {
+        return corner == 0 || corner == 3 ? x + w - distance : x + distance;
+    }
+
+    private static float centerY(int corner, float y, float h, float distance) {
+        return corner < 2 ? y + h - distance : y + distance;
     }
 
     private static void outline(Tessellator t, float x, float y, float w, float h, float r, int top, int bottom) {

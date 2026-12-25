@@ -21,6 +21,8 @@ abstract class SettingRow {
     protected final String category;
     protected final String name;
     final int height;
+    /** Height of the last click, relative to the row. */
+    int mouseY;
 
     private SettingRow(String category, String name, int height) {
         this.category = category;
@@ -168,6 +170,80 @@ abstract class SettingRow {
         }
     }
 
+    /** Colour with a bar each for hue, saturation and brightness. */
+    static final class Color extends SettingRow {
+
+        private static final int GAP = 5;
+        private static final int BARS = 16;
+
+        private float[] hsv = new float[3];
+        /** Colour that {@link #hsv} is for. Grey has no hue, so it cannot be computed again every time. */
+        private int known = -1;
+        private int bar;
+
+        Color(String category, String name) {
+            super(category, name, 28);
+        }
+
+        private int read() {
+            int color = "borderColor1".equals(name) ? Config.borderColor1 : Config.borderColor2;
+            if (color != known) {
+                known = color;
+                hsv = Draw.toHsv(color);
+            }
+            return color;
+        }
+
+        private static float barWidth(int width) {
+            return (width - GAP * 2) / 3f;
+        }
+
+        @Override
+        void draw(FontRenderer font, int x, int y, int width, boolean hovered) {
+            int color = 0xFF000000 | read();
+            drawLabel(font, label(), x, y + 4, width - 30, hovered ? 0xFFFFFFFF : TEXT);
+            Draw.rounded(x + width - 24, y + 2, 24, 11, 3, color);
+
+            int[] rainbow = new int[7];
+            for (int i = 0; i < rainbow.length; i++) rainbow[i] = 0xFF000000 | Draw.hsv(i / 6f, 1, 1);
+            float w = barWidth(width);
+            for (int i = 0; i < 3; i++) {
+                float left = x + i * (w + GAP);
+                if (i == 0) {
+                    Draw.strip(left, y + BARS, w, 7, rainbow);
+                } else {
+                    int from = i == 1 ? Draw.hsv(hsv[0], 0, hsv[2]) : 0;
+                    int to = i == 1 ? Draw.hsv(hsv[0], 1, hsv[2]) : Draw.hsv(hsv[0], hsv[1], 1);
+                    Draw.strip(left, y + BARS, w, 7, 0xFF000000 | from, 0xFF000000 | to);
+                }
+                Draw.rounded(left + hsv[i] * w - 1.5f, y + BARS - 1.5f, 3, 10, 1.5f, 0xFFFFFFFF);
+            }
+        }
+
+        @Override
+        boolean click(int mouseX, int width) {
+            bar = mouseY < BARS - 3 ? -1 : Math.min(2, (int) (mouseX / (barWidth(width) + GAP)));
+            return drag(mouseX, width);
+        }
+
+        @Override
+        boolean drag(int mouseX, int width) {
+            if (bar < 0) return false;
+            read();
+            float w = barWidth(width);
+            float[] next = hsv.clone();
+            // The end of the hues is the same red as the start.
+            next[bar] = MathHelper.clamp_float((mouseX - bar * (w + GAP)) / w, 0, bar == 0 ? 0.999f : 1);
+            int color = Draw.hsv(next[0], next[1], next[2]);
+            // Before the config changes, so that the hue of grey and black stays.
+            known = color;
+            hsv = next;
+            set(String.format(Locale.ROOT, "#%06X", color));
+            if (!"custom".equals(Config.borderMode)) Config.set(category, "borderMode", "custom");
+            return true;
+        }
+    }
+
     static final class Slider extends SettingRow {
 
         private final double step;
@@ -189,7 +265,8 @@ abstract class SettingRow {
         void draw(FontRenderer font, int x, int y, int width, boolean hovered) {
             double min = min(), max = max();
             double value = Math.max(min, Math.min(max, property().getDouble(min)));
-            String text = String.format(Locale.ROOT, format, value * shownFactor);
+            String text = value < 0 ? I18n.format("wailareborn.gui.auto")
+                : String.format(Locale.ROOT, format, value * shownFactor);
             int textWidth = font.getStringWidth(text);
             drawLabel(font, label(), x, y + 3, width - textWidth - 6, hovered ? 0xFFFFFFFF : TEXT);
             font.drawStringWithShadow(text, x + width - textWidth, y + 3, DIM);

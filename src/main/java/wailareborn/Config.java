@@ -13,6 +13,12 @@ public class Config {
     public static final String[] THEMES = { "dark", "vanilla", "light", "neon" };
     public static final String[] ROTATIONS = { "spin", "static" };
 
+    public static final String[] BORDERS = { "texture", "theme", "custom", "rainbow", "fire", "ice", "gold",
+        "amethyst" };
+    public static final String[] DIRECTIONS = { "diagonal", "vertical", "horizontal", "around" };
+    public static final String[] APPEARANCES = { "grow", "fade", "slide", "drop", "unfold", "bounce" };
+    public static final String[] CONTENT_ANIMATIONS = { "slide", "fade", "cascade", "none" };
+
     public static Configuration configuration;
 
     public static boolean enabled = true;
@@ -21,6 +27,21 @@ public class Config {
     public static float anchorX = 0.5f;
     public static float anchorY = 0.01f;
     public static boolean animations = true;
+    public static String appearance = "grow";
+    public static String contentAnimation = "slide";
+    public static float animationSpeed = 1f;
+    public static String borderMode = "texture";
+    public static String borderDirection = "diagonal";
+    /** RGB. */
+    public static int borderColor1 = 0x7D9BFF, borderColor2 = 0xE66BFF;
+    public static float borderWidth = 1f;
+    public static float cornerRadius = -1f;
+    public static float borderGlow = 3f;
+    public static float backgroundTint = 0.2f;
+    public static float backgroundOpacity = 1f;
+    public static boolean separator = true;
+    public static boolean modelFrame = true;
+    public static int itemRows = 2;
     public static boolean showModel = true;
     public static int modelSize = 40;
     public static String blockRotation = "spin";
@@ -63,6 +84,24 @@ public class Config {
         read();
     }
 
+    /** Puts single settings back to their defaults. */
+    public static void reset(String category, Iterable<String> names) {
+        for (String name : names) {
+            Property property = property(category, name);
+            property.set(property.getDefault());
+        }
+        read();
+    }
+
+    /** @return RGB, or the fallback if the text is not like #12AB34 */
+    private static int color(String text, int fallback) {
+        try {
+            return Integer.parseInt(text.replace("#", ""), 16) & 0xFFFFFF;
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
     public static void save() {
         if (configuration.hasChanged()) configuration.save();
     }
@@ -75,6 +114,38 @@ public class Config {
         anchorX = c.getFloat("anchorX", CLIENT, 0.5f, 0f, 1f, "Horizontal position, 0 is left and 1 is right");
         anchorY = c.getFloat("anchorY", CLIENT, 0.01f, 0f, 1f, "Vertical position, 0 is top and 1 is bottom");
         animations = c.getBoolean("animations", CLIENT, true, "Animate the tooltip");
+        appearance = c.getString("appearance", CLIENT, "grow", "How the tooltip appears", APPEARANCES);
+        contentAnimation = c.getString(
+            "contentAnimation",
+            CLIENT,
+            "slide",
+            "How the text changes when looking at something else",
+            CONTENT_ANIMATIONS);
+        animationSpeed = c.getFloat("animationSpeed", CLIENT, 1f, 0.25f, 3f, "Speed of appearing and changing");
+        borderMode = c.getString("borderMode", CLIENT, "texture", "Colours of the border", BORDERS);
+        borderDirection = c
+            .getString("borderDirection", CLIENT, "diagonal", "Direction of the colours of the border", DIRECTIONS);
+        borderColor1 = color(
+            c.getString("borderColor1", CLIENT, "#7D9BFF", "First colour of the custom border"),
+            0x7D9BFF);
+        borderColor2 = color(
+            c.getString("borderColor2", CLIENT, "#E66BFF", "Second colour of the custom border"),
+            0xE66BFF);
+        borderWidth = c.getFloat("borderWidth", CLIENT, 1f, 0f, 4f, "Width of the border");
+        cornerRadius = c.getFloat(
+            "cornerRadius",
+            CLIENT,
+            -1f,
+            -1f,
+            12f,
+            "Roundness of the corners, negative for that of the theme");
+        borderGlow = c.getFloat("borderGlow", CLIENT, 3f, 0f, 10f, "Size of the glow around the border");
+        backgroundTint = c
+            .getFloat("backgroundTint", CLIENT, 0.2f, 0f, 0.6f, "How much of the border colours the background gets");
+        backgroundOpacity = c.getFloat("backgroundOpacity", CLIENT, 1f, 0f, 1f, "Opacity of the background");
+        separator = c.getBoolean("separator", CLIENT, true, "Show a line below the name");
+        modelFrame = c.getBoolean("modelFrame", CLIENT, true, "Show a border around the 3D model");
+        itemRows = c.getInt("itemRows", CLIENT, 2, 1, 6, "Rows of items to show without shift");
         showModel = c.getBoolean("showModel", CLIENT, true, "Show the 3D model");
         modelSize = c.getInt("modelSize", CLIENT, 40, 24, 96, "Size of the 3D model");
         blockRotation = c.getString("blockRotation", CLIENT, "spin", "Movement of block models", ROTATIONS);

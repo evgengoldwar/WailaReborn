@@ -26,7 +26,10 @@ import wailareborn.client.Rows.Row;
 import wailareborn.client.render.Draw;
 import wailareborn.client.render.ModelRenderer;
 
-/** List of every row that a tooltip can have, grouped by mod. Each can be shown, hidden or moved behind shift. */
+/**
+ * List of every row that a tooltip can have, with its own list for blocks, mobs and
+ * fluids. Each can be shown, hidden, moved behind shift or dragged to another place.
+ */
 public class RowsScreen extends GuiScreen {
 
     private enum Tab {
@@ -51,7 +54,12 @@ public class RowsScreen extends GuiScreen {
     }
 
     private static final int PADDING = 8;
-    private static final int LIST_TOP = 60;
+    private static final int KIND_TOP = 20;
+    private static final int SEARCH_TOP = 38;
+    private static final int TAB_TOP = 56;
+    private static final int LIST_TOP = 75;
+    /** Distance from the ends of the list at which it scrolls while a row is dragged. */
+    private static final int EDGE = 12;
     private static final int FOOTER = 24;
     private static final int LINE = 16;
     /** Width of one of the three parts of the switch. */
@@ -70,12 +78,15 @@ public class RowsScreen extends GuiScreen {
     private final List<Line> lines = new ArrayList<>();
     private ScaledResolution resolution;
     private GuiTextField search;
-    private Tab tab = Preview.hasLastSeen() ? Tab.SEEN : Tab.ALL;
+    private Rows.Kind kind = Preview.lastKind();
+    private Tab tab = Preview.hasLastSeen(kind) ? Tab.SEEN : Tab.ALL;
     private int panelWidth;
     private RowScanner scanner;
     private String message;
     /** Mode that is given to every row the mouse is dragged over. */
     private Mode painting;
+    /** Row that is dragged to another place. */
+    private Row moving;
     /** Identifies what the preview shows now. */
     private String shown = "";
 
@@ -88,7 +99,7 @@ public class RowsScreen extends GuiScreen {
         resolution = new ScaledResolution(mc, mc.displayWidth, mc.displayHeight);
         panelWidth = Math.min(280, width * 11 / 20);
         String text = search == null ? "" : search.getText();
-        search = new GuiTextField(fontRendererObj, PADDING + 4, 25, panelWidth - PADDING * 2 - 8, 10);
+        search = new GuiTextField(fontRendererObj, PADDING + 4, SEARCH_TOP + 4, panelWidth - PADDING * 2 - 8, 10);
         search.setEnableBackgroundDrawing(false);
         search.setMaxStringLength(50);
         search.setText(text);
@@ -96,6 +107,7 @@ public class RowsScreen extends GuiScreen {
         Keyboard.enableRepeatEvents(true);
         preview.fixAt((panelWidth + width) / 2f, height * 0.45f);
         painting = null;
+        moving = null;
         refresh();
         preview();
     }
@@ -131,12 +143,19 @@ public class RowsScreen extends GuiScreen {
             .toLowerCase(Locale.ROOT);
         Map<String, List<Row>> groups = new LinkedHashMap<>();
         if (tab == Tab.SEEN) {
-            for (String id : Preview.lastSeenRows()) {
-                Row row = Rows.get(id);
-                if (row != null) group(groups, row, query);
+            // One list for all mods in the order of the tooltip.
+            List<Row> seen = new ArrayList<>();
+            for (String id : Preview.lastSeenRows(kind)) {
+                Row row = Rows.get(kind, id);
+                if (row != null && matches(row, query)) seen.add(row);
             }
+            Rows.sort(seen);
+            lines.clear();
+            for (Row row : seen) lines.add(new Line(row.mod, seen, row));
+            placeScrollBar();
+            return;
         } else {
-            for (Row row : Rows.all()) if (tab == Tab.ALL || row.isChanged()) group(groups, row, query);
+            for (Row row : Rows.all(kind)) if (tab == Tab.ALL || row.isChanged()) group(groups, row, query);
         }
         List<String> mods = new ArrayList<>(groups.keySet());
         // Ours first, the others by name.
@@ -148,22 +167,30 @@ public class RowsScreen extends GuiScreen {
         lines.clear();
         for (String mod : mods) {
             List<Row> group = groups.get(mod);
+            Rows.sort(group);
             lines.add(new Line(mod, group, null));
             if (isOpen(mod)) for (Row row : group) lines.add(new Line(mod, group, row));
         }
+        placeScrollBar();
+    }
+
+    private void placeScrollBar() {
         scrollBar.place(panelWidth, LIST_TOP, listHeight(), lines.size() * LINE + 4);
     }
 
     private static void group(Map<String, List<Row>> groups, Row row, String query) {
-        if (!query.isEmpty() && !row.label()
-            .toLowerCase(Locale.ROOT)
-            .contains(query)
-            && !Rows.modName(row.mod)
-                .toLowerCase(Locale.ROOT)
-                .contains(query))
-            return;
+        if (!matches(row, query)) return;
         groups.computeIfAbsent(row.mod, mod -> new ArrayList<>())
             .add(row);
+    }
+
+    private static boolean matches(Row row, String query) {
+        return row.label()
+            .toLowerCase(Locale.ROOT)
+            .contains(query)
+            || Rows.modName(row.mod)
+                .toLowerCase(Locale.ROOT)
+                .contains(query);
     }
 
     /** Short lists are always open. */
@@ -216,11 +243,11 @@ public class RowsScreen extends GuiScreen {
     private void preview() {
         shown = "";
         if (tab == Tab.SEEN) {
-            preview.showLastSeen();
+            preview.showLastSeen(kind);
         } else if (!lines.isEmpty()) {
             preview(lines.get(0));
         } else {
-            preview.showRows(Rows.OURS, new ArrayList<>());
+            preview.showRows(kind, Rows.OURS, new ArrayList<>());
         }
     }
 
@@ -231,7 +258,7 @@ public class RowsScreen extends GuiScreen {
         if (next.equals(shown)) return;
         shown = next;
         List<Row> rows = line.group.subList(page * PAGE, Math.min(line.group.size(), (page + 1) * PAGE));
-        preview.showRows(line.mod, new ArrayList<>(rows));
+        preview.showRows(kind, line.mod, new ArrayList<>(rows));
     }
 
     // Drawing
@@ -242,7 +269,8 @@ public class RowsScreen extends GuiScreen {
         if (scrollBar.isHeld() && Mouse.isButtonDown(0)) {
             scrollBar.drag(height - Mouse.getY() * (float) height / mc.displayHeight);
         }
-        Line hovered = lineAt(mouseX, mouseY);
+        if (moving != null && Mouse.isButtonDown(0)) move(mouseY);
+        Line hovered = moving == null ? lineAt(mouseX, mouseY) : lineOf(moving);
         if (hovered != null) {
             if (painting != null && Mouse.isButtonDown(0) && hovered.row != null) setMode(hovered, painting);
             preview(hovered);
@@ -254,9 +282,26 @@ public class RowsScreen extends GuiScreen {
         GL11.glDisable(GL11.GL_LIGHTING);
         panel(mouseX, mouseY, hovered);
         hint();
-        if (hovered != null) description(hovered, mouseX, mouseY);
+        if (hovered != null && moving == null) description(hovered, mouseX, mouseY);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glColor4f(1, 1, 1, 1);
+    }
+
+    /** Puts the dragged row where the mouse is. The other rows make room at once. */
+    private void move(int mouseY) {
+        if (mouseY < LIST_TOP + EDGE) scrollBar.by(-2);
+        if (mouseY > LIST_TOP + listHeight() - EDGE) scrollBar.by(2);
+        Line over = lineAt(PADDING, mouseY);
+        if (over == null || over.row == null || over.row == moving || !over.group.contains(moving)) return;
+        Rows.move(over.group, moving, over.group.indexOf(over.row));
+        refresh();
+        // Another part of a long group may be in the preview now.
+        shown = "";
+    }
+
+    private Line lineOf(Row row) {
+        for (Line line : lines) if (line.row == row) return line;
+        return null;
     }
 
     private void panel(int mouseX, int mouseY, Line hovered) {
@@ -265,19 +310,26 @@ public class RowsScreen extends GuiScreen {
         drawRect(panelWidth - 1, 0, panelWidth, height, 0xFF2C3040);
         fontRendererObj.drawStringWithShadow(I18n.format("wailareborn.config.rows"), x, 8, 0xFFFFFFFF);
 
-        Draw.rounded(x, 21, w, 15, 3, 0xFF0C0E14);
+        Draw.rounded(x, SEARCH_TOP, w, 15, 3, 0xFF0C0E14);
         if (search.getText()
             .isEmpty()) {
-            fontRendererObj.drawStringWithShadow(I18n.format("wailareborn.rows.search"), x + 10, 25, 0xFF5C6275);
+            fontRendererObj
+                .drawStringWithShadow(I18n.format("wailareborn.rows.search"), x + 10, SEARCH_TOP + 4, 0xFF5C6275);
         }
         search.drawTextBox();
         // The text field turns off the blending that everything else needs.
         GL11.glEnable(GL11.GL_BLEND);
+        for (Rows.Kind other : Rows.Kind.values()) {
+            String key = "wailareborn.rows.kind." + other.name()
+                .toLowerCase(Locale.ROOT);
+            int left = tabX(other.ordinal());
+            button(I18n.format(key), left, KIND_TOP, tabWidth(), mouseX, mouseY, kind == other, true);
+        }
         for (Tab other : Tab.values()) {
             String key = "wailareborn.rows.tab." + other.name()
                 .toLowerCase(Locale.ROOT);
-            boolean enabled = other != Tab.SEEN || Preview.hasLastSeen();
-            button(I18n.format(key), tabX(other), 40, tabWidth(), mouseX, mouseY, tab == other, enabled);
+            boolean enabled = other != Tab.SEEN || Preview.hasLastSeen(kind);
+            button(I18n.format(key), tabX(other.ordinal()), TAB_TOP, tabWidth(), mouseX, mouseY, tab == other, enabled);
         }
 
         ModelRenderer.clip(resolution, 0, LIST_TOP, panelWidth, listHeight());
@@ -318,6 +370,12 @@ public class RowsScreen extends GuiScreen {
             color = 0xFF7D9BFF;
         } else {
             text = line.row.label();
+            if (tab == Tab.SEEN && !line.row.isOurs()) text += " \u00a78" + Rows.modName(line.mod);
+            int grip = hovered ? 0xFFFFFFFF : 0xFF4A5064;
+            for (int i = -1; i <= 1; i++) {
+                float middle = y + LINE / 2f + i * 2.5f;
+                Draw.line(x + 1, middle, x + 6, middle, 0.8f, grip);
+            }
             color = mode == Mode.HIDE ? 0xFF6C7285 : hovered ? 0xFFFFFFFF : 0xFFE6E9F2;
         }
         space -= 10;
@@ -396,8 +454,8 @@ public class RowsScreen extends GuiScreen {
         return (panelWidth - PADDING * 2 - 4) / 3;
     }
 
-    private int tabX(Tab tab) {
-        return PADDING + tab.ordinal() * (tabWidth() + 2);
+    private int tabX(int index) {
+        return PADDING + index * (tabWidth() + 2);
     }
 
     private int footerWidth() {
@@ -415,9 +473,18 @@ public class RowsScreen extends GuiScreen {
         search.mouseClicked(mouseX, mouseY, button);
         search.setFocused(true);
         if (button != 0) return;
+        for (Rows.Kind other : Rows.Kind.values()) {
+            if (Widgets.over(tabX(other.ordinal()), KIND_TOP, tabWidth(), mouseX, mouseY)) {
+                kind = other;
+                if (tab == Tab.SEEN && !Preview.hasLastSeen(kind)) tab = Tab.ALL;
+                refresh();
+                preview();
+                return;
+            }
+        }
         for (Tab other : Tab.values()) {
-            if (Widgets.over(tabX(other), 40, tabWidth(), mouseX, mouseY)
-                && (other != Tab.SEEN || Preview.hasLastSeen())) {
+            if (Widgets.over(tabX(other.ordinal()), TAB_TOP, tabWidth(), mouseX, mouseY)
+                && (other != Tab.SEEN || Preview.hasLastSeen(kind))) {
                 tab = other;
                 refresh();
                 preview();
@@ -428,7 +495,7 @@ public class RowsScreen extends GuiScreen {
         if (Widgets.over(footerX(0), footer, footerWidth(), mouseX, mouseY)) {
             // The search still adds to the list.
             if (scanner != null) return;
-            Rows.reset();
+            Rows.reset(kind);
             message = null;
             refresh();
             preview();
@@ -452,6 +519,8 @@ public class RowsScreen extends GuiScreen {
         } else if (line.row == null) {
             if (!OPEN.remove(line.mod)) OPEN.add(line.mod);
             refresh();
+        } else {
+            moving = line.row;
         }
     }
 
@@ -460,6 +529,7 @@ public class RowsScreen extends GuiScreen {
         if (button != 0) return;
         scrollBar.release();
         painting = null;
+        moving = null;
     }
 
     @Override

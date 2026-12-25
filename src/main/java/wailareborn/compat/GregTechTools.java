@@ -1,5 +1,8 @@
 package wailareborn.compat;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 
@@ -15,6 +18,10 @@ import wailareborn.client.render.Items;
 public final class GregTechTools {
 
     private static final int[] TOOLS = { IDMetaTool01.WIRECUTTER.ID, IDMetaTool01.WRENCH.ID };
+
+    private static final int[] MAINTENANCE = { IDMetaTool01.WRENCH.ID, IDMetaTool01.SCREWDRIVER.ID,
+        IDMetaTool01.SOFTMALLET.ID, IDMetaTool01.HARDHAMMER.ID, IDMetaTool01.SOLDERING_IRON_LV.ID,
+        IDMetaTool01.CROWBAR.ID };
 
     private GregTechTools() {}
 
@@ -41,6 +48,19 @@ public final class GregTechTools {
     public static boolean allows(ItemStack held, Block block, int meta) {
         boolean isTool = held.getItem() instanceof MetaGeneratedTool || held.getItem() instanceof ItemGTToolbox;
         return !isTool || canDig(held, block, meta);
+    }
+
+    /** @param problems one bit for each tool, as sent by {@link GregTechData} */
+    public static List<ItemStack> maintenance(int problems) {
+        List<ItemStack> tools = new ArrayList<>();
+        MetaGeneratedTool item = MetaGeneratedTool01.INSTANCE;
+        if (item == null) return tools;
+        for (int i = 0; i < MAINTENANCE.length; i++) {
+            if ((problems >> i & 1) == 0) continue;
+            Materials material = MAINTENANCE[i] == IDMetaTool01.SOFTMALLET.ID ? Materials.Rubber : Materials.Steel;
+            tools.add(item.getToolWithStats(MAINTENANCE[i], 1, material, material, null));
+        }
+        return tools;
     }
 
     /** Draws the icon without the durability bar, which means nothing for an example. */

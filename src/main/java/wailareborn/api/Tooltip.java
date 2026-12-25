@@ -19,6 +19,15 @@ public final class Tooltip {
     /** Id of the row that each element belongs to. */
     private final List<String> ids = new ArrayList<>();
     private String row = "";
+    private final Rows.Kind kind;
+
+    public Tooltip(Rows.Kind kind) {
+        this.kind = kind;
+    }
+
+    public Rows.Kind getKind() {
+        return kind;
+    }
 
     /**
      * Names what is added from now on. Players can hide each named row or move it behind the shift key.
@@ -66,7 +75,7 @@ public final class Tooltip {
 
     /** What to draw now. Depends on the settings and on whether shift is held. */
     public List<Element> getElements() {
-        return Rows.visible(elements, ids);
+        return Rows.visible(kind, elements, ids);
     }
 
     /** Ids of all rows, also of those that are hidden. */
