@@ -22,7 +22,7 @@ final class Overlay {
 
     private static final int PADDING = 6;
     private static final int GAP = 7;
-    private static final int TOOL_WIDTH = 22;
+    private static final int TOOL_WIDTH = 14;
     /** Ticks to wait for the data of a target that looks like the previous one. */
     private static final int MAX_WAIT = 5;
     /** Leaves room for the shadow at the edge of the screen. */
@@ -302,16 +302,10 @@ final class Overlay {
         end();
         if (t.tool != null) {
             int left = width - TOOL_WIDTH;
-            if (alpha > 0.5f) HarvestTool.draw(t.tool, left, -1, 11);
-            if (t.harvestable) {
-                int green = Draw.fade(0xFF5BE06B, alpha);
-                Draw.line(left + 13, 5, left + 15.7f, 8, 1.5f, green);
-                Draw.line(left + 15, 8, left + 20, 2, 1.5f, green);
-            } else {
-                int red = Draw.fade(0xFFFF5F5F, alpha);
-                Draw.line(left + 14, 2, left + 20, 8, 1.5f, red);
-                Draw.line(left + 20, 2, left + 14, 8, 1.5f, red);
-            }
+            if (alpha > 0.5f) HarvestTool.draw(t.tool, left, -1, 12);
+            // The dark lines below keep the mark readable on top of the icon.
+            mark(t.harvestable, left + 7.5f, 6, 2.4f, Draw.fade(0xE0101010, alpha));
+            mark(t.harvestable, left + 7.5f, 6, 1.1f, Draw.fade(t.harvestable ? 0xFF5BE06B : 0xFFFF5F5F, alpha));
         }
         y += t.tool == null ? 10 : 12;
         if (hasSeparator()) {
@@ -336,6 +330,17 @@ final class Overlay {
             float part = begin(line, lines);
             Draw.text(EnumChatFormatting.ITALIC + t.modName, 0, y + 1, theme.mod, alpha * part);
             end();
+        }
+    }
+
+    /** Small check mark or cross in the corner of the tool. */
+    private static void mark(boolean check, float x, float y, float thickness, int color) {
+        if (check) {
+            Draw.line(x, y + 2.5f, x + 2, y + 4.5f, thickness, color);
+            Draw.line(x + 1.6f, y + 4.5f, x + 5.5f, y + 0.5f, thickness, color);
+        } else {
+            Draw.line(x + 0.8f, y + 0.5f, x + 5, y + 4.7f, thickness, color);
+            Draw.line(x + 5, y + 0.5f, x + 0.8f, y + 4.7f, thickness, color);
         }
     }
 
