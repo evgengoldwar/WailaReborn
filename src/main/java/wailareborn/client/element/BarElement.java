@@ -7,7 +7,7 @@ import wailareborn.client.Animation;
 import wailareborn.client.Theme;
 import wailareborn.client.render.Draw;
 
-/** Progress bar that moves smoothly and leaves a trail when it drops. */
+/** Progress bar that moves smoothly and, unless turned off, leaves a trail when it drops. */
 public class BarElement extends Element {
 
     protected static final int HEIGHT = 11;
@@ -16,12 +16,19 @@ public class BarElement extends Element {
     private final float progress;
     private final int rgb;
     private final String label;
+    private boolean hasTrail = true;
 
     public BarElement(String key, float progress, int rgb, String label) {
         this.key = key;
         this.progress = Float.isNaN(progress) ? 0 : MathHelper.clamp_float(progress, 0, 1);
         this.rgb = rgb & 0xFFFFFF;
         this.label = label;
+    }
+
+    /** For values that drop all the time, where the trail would only distract. */
+    public BarElement withoutTrail() {
+        hasTrail = false;
+        return this;
     }
 
     @Override
@@ -44,7 +51,7 @@ public class BarElement extends Element {
         Draw.rounded(x, y, width, HEIGHT, 3, Draw.fade(0x90000000, alpha));
         float fast = Animation.smooth(key, progress, 14);
         float trail = Math.max(fast, Animation.smooth(key + ".trail", progress, 2.5f));
-        if (trail - fast > 0.005f) {
+        if (hasTrail && trail - fast > 0.005f) {
             Draw.rounded(x + 1, y + 1, (width - 2) * trail, HEIGHT - 2, 2.5f, Draw.fade(0xB0FFFFFF, alpha));
         }
         if (fast > 0.004f) fill(x + 1, y + 1, (width - 2) * fast, HEIGHT - 2, alpha);

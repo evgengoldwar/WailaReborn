@@ -5,6 +5,7 @@ Tooltip for Minecraft 1.7.10 (Forge) that shows what you are looking at, in the 
 - Live 3D models: the real block with its state (whole doors, beds and double chests) and the real, animated mob
 - Health, armor, equipment, potion effects, horse stats, villager professions
 - Contents of chests, furnace and brewing progress, fluid tanks, crop growth, redstone state
+- GregTech: stored energy and recipe progress
 - Tool needed to harvest the block and mining progress
 - Four themes (`dark`, `vanilla`, `light`, `neon`), smooth animations, English and Russian
 

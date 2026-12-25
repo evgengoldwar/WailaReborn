@@ -93,8 +93,9 @@ public class VanillaBlockProvider implements IBlockProvider {
             }
             tooltip.items(stacks);
             int used = data.getInteger("used"), size = data.getInteger("size");
-            if (used == 0 && size > 1) {
-                tooltip.text(tr("empty"));
+            if (used == 0) {
+                // Below an energy bar it would be unclear what is empty.
+                if (size > 1 && !data.hasKey("gregtech")) tooltip.text(tr("empty"));
             } else if (size > 9) {
                 tooltip.property(tr("slots"), used + " / " + size);
             }

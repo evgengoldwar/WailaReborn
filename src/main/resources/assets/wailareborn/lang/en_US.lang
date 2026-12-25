@@ -74,3 +74,4 @@ wailareborn.config.sendEffects=Potion effects
 wailareborn.config.sendEffects.tooltip=Let players see potion effects of mobs
 wailareborn.config.hideWaila=Hide original Waila
 wailareborn.config.hideWaila.tooltip=Hide its tooltip while this one is on
+wailareborn.recipe=Recipe
