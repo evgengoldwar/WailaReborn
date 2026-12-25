@@ -39,8 +39,8 @@ public class GregTechData implements ITileDataProvider {
         // Other blocks use the progress for their charge, temperature or number of items.
         if (machine instanceof MTEBasicMachine) {
             MTEBasicMachine basic = (MTEBasicMachine) machine;
-            // Set while the machine is out of energy and the recipe stands still.
-            if (!basic.mStuttering) progress(tag, basic.mProgresstime, basic.mMaxProgresstime);
+            // Out of energy the recipe stands still, but the machine keeps its duration.
+            if (base.isActive() && !basic.mStuttering) progress(tag, basic.mProgresstime, basic.mMaxProgresstime);
         } else if (machine instanceof MTEMultiBlockBase || machine instanceof MTEBrickedBlastFurnace) {
             progress(tag, base.getProgress(), base.getMaxProgress());
         }

@@ -29,8 +29,9 @@ public class GregTechProvider implements IBlockProvider {
         }
 
         int max = data.getInteger("maxProgress");
-        if (max > 0) {
-            int progress = Math.min(max, data.getInteger("progress"));
+        int progress = Math.min(max, data.getInteger("progress"));
+        // Also checked here, because servers with an older version send recipes that are not running.
+        if (progress > 0) {
             String label = tr("recipe") + ": "
                 + seconds(progress)
                 + " / "
