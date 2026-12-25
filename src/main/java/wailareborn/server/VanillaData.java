@@ -97,7 +97,8 @@ public final class VanillaData {
                     .isItemEqual(stack) && ItemStack.areItemStackTagsEqual(merged.get(i), stack)) same = i;
             }
             if (same >= 0) {
-                counts.set(same, counts.get(same) + stack.stackSize);
+                // Debug buses have more than two billion of each item.
+                counts.set(same, (int) Math.min(Integer.MAX_VALUE, (long) counts.get(same) + stack.stackSize));
             } else if (merged.size() < MAX_ITEMS) {
                 merged.add(stack);
                 counts.add(stack.stackSize);

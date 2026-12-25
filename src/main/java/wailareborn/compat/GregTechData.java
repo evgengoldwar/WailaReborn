@@ -97,7 +97,15 @@ public class GregTechData implements ITileDataProvider {
         if (!(machine instanceof IConfigurationCircuitSupport)) return;
         IConfigurationCircuitSupport support = (IConfigurationCircuitSupport) machine;
         if (!support.allowSelectCircuit()) return;
-        ItemStack circuit = machine.getStackInSlot(support.getCircuitSlot());
+        tag.setBoolean("circuitSlot", true);
+        int slot = support.getCircuitSlot();
+        // The debug bus has one of its items at this number and keeps the circuit only in its real inventory.
+        ItemStack[] inventory = machine.getRealInventory();
+        ItemStack circuit = inventory != null && slot >= 0 && slot < inventory.length ? inventory[slot] : null;
+        if (circuit == null) {
+            circuit = machine.getStackInSlot(slot);
+            if (circuit != null && circuit.stackSize > 0) return;
+        }
         if (circuit == null || circuit.getItem() == null) return;
         circuit = circuit.copy();
         circuit.stackSize = 1;

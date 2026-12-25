@@ -81,6 +81,8 @@ public class VanillaBlockProvider implements IBlockProvider {
                     .add(new ItemsElement(stacks, data.getInteger("more")));
             }
             int used = data.getInteger("used"), size = data.getInteger("size");
+            // Nothing can be stored in the slot of the circuit.
+            if (GregTechProvider.hasCircuitSlot(data)) size--;
             if (used == 0) {
                 // Below an energy bar it would be unclear what is empty.
                 if (size > 1 && !data.hasKey("gregtech")) tooltip.row("slots")

@@ -77,6 +77,11 @@ public class GregTechProvider implements IBlockProvider {
             .hasKey("inputs");
     }
 
+    static boolean hasCircuitSlot(NBTTagCompound serverData) {
+        return serverData.getCompoundTag("gregtech")
+            .getBoolean("circuitSlot");
+    }
+
     /** @return the circuit chosen in the GUI, or null */
     static ItemStack circuit(NBTTagCompound serverData) {
         return single(serverData.getCompoundTag("gregtech"), "circuit");
