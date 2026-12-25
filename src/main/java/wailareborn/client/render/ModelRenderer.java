@@ -1,5 +1,6 @@
 package wailareborn.client.render;
 
+import java.nio.FloatBuffer;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +27,7 @@ import net.minecraft.util.ChunkCoordinates;
 import net.minecraft.util.MathHelper;
 import net.minecraftforge.client.ForgeHooksClient;
 
+import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 
@@ -41,6 +43,8 @@ public final class ModelRenderer {
     public static boolean renderingEntity;
 
     private static final Set<Object> BROKEN = Collections.newSetFromMap(new WeakHashMap<>());
+
+    private static final FloatBuffer AMBIENT = BufferUtils.createFloatBuffer(4);
 
     /** Set while a model is drawn for its colours, which must not depend on the moment. */
     public static boolean still;
@@ -134,7 +138,7 @@ public final class ModelRenderer {
                 || part.tile instanceof TileEntityBeacon
                 || !dispatcher.hasSpecialRenderer(part.tile)) continue;
             ChunkCoordinates c = e.getKey();
-            lighting();
+            lighting(PITCH);
             GL11.glDisable(GL11.GL_BLEND);
             GL11.glEnable(GL11.GL_ALPHA_TEST);
             GL11.glColor4f(1, 1, 1, 1);
@@ -178,7 +182,7 @@ public final class ModelRenderer {
         renderingEntity = true;
         try {
             setup(x, y, scale, 12f);
-            lighting();
+            lighting(12f);
             GL11.glDisable(GL11.GL_BLEND);
             GL11.glColor4f(1, 1, 1, 1);
             RenderManager.instance.playerViewX = 0;
@@ -255,10 +259,21 @@ public final class ModelRenderer {
         OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
     }
 
-    private static void lighting() {
+    private static void lighting(float pitch) {
         GL11.glPushMatrix();
         GL11.glLoadIdentity();
+        // In the interface y points down. Without turning it around the light would come from below.
+        GL11.glScalef(1, -1, 1);
+        GL11.glRotatef(pitch, 1, 0, 0);
         RenderHelper.enableStandardItemLighting();
         GL11.glPopMatrix();
+        // A bit brighter than usual, so that the sides look like those of normal blocks.
+        AMBIENT.clear();
+        AMBIENT.put(0.5f)
+            .put(0.5f)
+            .put(0.5f)
+            .put(1)
+            .flip();
+        GL11.glLightModel(GL11.GL_LIGHT_MODEL_AMBIENT, AMBIENT);
     }
 }
