@@ -3,11 +3,13 @@ package wailareborn.compat;
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 
+import gregtech.GTMod;
 import gregtech.api.enums.Materials;
 import gregtech.api.items.MetaGeneratedTool;
 import gregtech.common.items.IDMetaTool01;
 import gregtech.common.items.ItemGTToolbox;
 import gregtech.common.items.MetaGeneratedTool01;
+import wailareborn.client.render.Items;
 
 /** Asks the tools of GregTech which blocks they are for. Only loaded together with GregTech. */
 public final class GregTechTools {
@@ -39,6 +41,17 @@ public final class GregTechTools {
     public static boolean allows(ItemStack held, Block block, int meta) {
         boolean isTool = held.getItem() instanceof MetaGeneratedTool || held.getItem() instanceof ItemGTToolbox;
         return !isTool || canDig(held, block, meta);
+    }
+
+    /** Draws the icon without the durability bar, which means nothing for an example. */
+    public static void draw(ItemStack stack, float x, float y, float size) {
+        boolean bar = GTMod.proxy.mRenderItemDurabilityBar;
+        GTMod.proxy.mRenderItemDurabilityBar = false;
+        try {
+            Items.draw(stack, x, y, size, 1);
+        } finally {
+            GTMod.proxy.mRenderItemDurabilityBar = bar;
+        }
     }
 
     /** The check of GregTech itself. It covers the type of the tool, its level and whether it is broken. */

@@ -56,6 +56,14 @@ final class HarvestTool {
         }
     }
 
+    static void draw(ItemStack tool, float x, float y, float size) {
+        if (GREGTECH) {
+            GregTechTools.draw(tool, x, y, size);
+        } else {
+            wailareborn.client.render.Items.draw(tool, x, y, size, 1);
+        }
+    }
+
     /** @return false if the held item is a GregTech tool that is not for this block */
     static boolean allows(ItemStack held, Block block, int meta) {
         return !GREGTECH || held == null || GregTechTools.allows(held, block, meta);

@@ -59,8 +59,8 @@ public class BarElement extends Element {
         if (label != null) {
             int textX = x + (width - Draw.font()
                 .getStringWidth(label)) / 2;
-            // Bars are dark in every theme, so the text needs its own shadow.
-            Draw.text(label, textX + 0.6f, y + 2.6f, 0x101010, alpha * 0.75f);
+            // Bars are dark in every theme, so the text needs a shadow even where the theme has none.
+            if (!Theme.current().shadow) Draw.text(label, textX + 0.6f, y + 2.6f, 0x101010, alpha * 0.75f);
             Draw.text(label, textX, y + 2, 0xFFFFFF, alpha);
         }
     }

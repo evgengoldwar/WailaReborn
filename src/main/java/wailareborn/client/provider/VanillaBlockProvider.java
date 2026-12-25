@@ -84,7 +84,7 @@ public class VanillaBlockProvider implements IBlockProvider {
         NBTTagCompound data = c.serverData;
         if (data.hasKey("furnace")) {
             furnace(data.getCompoundTag("furnace"), tooltip);
-        } else if (data.hasKey("items")) {
+        } else if (data.hasKey("items") && !GregTechProvider.showsRecipe(data)) {
             NBTTagList items = data.getTagList("items", Constants.NBT.TAG_COMPOUND);
             List<ItemStack> stacks = new ArrayList<>();
             for (int i = 0; i < items.tagCount(); i++) {

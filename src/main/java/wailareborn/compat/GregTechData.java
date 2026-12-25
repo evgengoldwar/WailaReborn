@@ -1,6 +1,7 @@
 package wailareborn.compat;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import net.minecraft.entity.player.EntityPlayerMP;
@@ -50,7 +51,7 @@ public class GregTechData implements ITileDataProvider {
             // Out of energy the recipe stands still, but the machine keeps its duration.
             if (base.isActive() && !basic.mStuttering) {
                 progress(tag, basic.mProgresstime, basic.mMaxProgresstime);
-                if (Config.sendInventories) outputs(tag, basic);
+                if (Config.sendInventories) recipe(tag, basic);
             }
         } else if (machine instanceof MTEMultiBlockBase || machine instanceof MTEBrickedBlastFurnace) {
             progress(tag, base.getProgress(), base.getMaxProgress());
@@ -59,34 +60,48 @@ public class GregTechData implements ITileDataProvider {
     }
 
     /** What the running recipe will give. Chances are already rolled when a recipe starts, so this is exact. */
-    private static void outputs(NBTTagCompound tag, MTEBasicMachine machine) {
-        List<ItemStack> merged = new ArrayList<>();
-        for (ItemStack output : machine.mOutputItems) {
-            if (output == null || output.getItem() == null || output.stackSize <= 0) continue;
-            ItemStack same = null;
-            for (ItemStack other : merged) {
-                if (other.isItemEqual(output) && ItemStack.areItemStackTagsEqual(other, output)) same = other;
-            }
-            if (same == null) {
-                merged.add(output.copy());
-            } else {
-                same.stackSize += output.stackSize;
+    private static void recipe(NBTTagCompound tag, MTEBasicMachine machine) {
+        NBTTagList results = merge(Arrays.asList(machine.mOutputItems));
+        if (results.tagCount() > 0) tag.setTag("outputs", results);
+        FluidStack fluid = machine.mOutputFluid;
+        if (fluid != null && fluid.amount > 0) {
+            ItemStack icon = GTUtility.getFluidDisplayStack(fluid, false);
+            if (icon != null) {
+                tag.setTag("outputFluid", fluid.writeToNBT(new NBTTagCompound()));
+                tag.setTag("outputFluidIcon", icon.writeToNBT(new NBTTagCompound()));
             }
         }
-        NBTTagList items = new NBTTagList();
+
+        List<ItemStack> inputs = new ArrayList<>(), ready = new ArrayList<>();
+        int firstInput = machine.getInputSlot(), firstOutput = machine.getOutputSlot();
+        for (int i = 0; i < machine.mInputSlotCount; i++) inputs.add(machine.getStackInSlot(firstInput + i));
+        for (int i = 0; i < machine.mOutputItems.length; i++) ready.add(machine.getStackInSlot(firstOutput + i));
+        tag.setTag("inputs", merge(inputs));
+        tag.setTag("ready", merge(ready));
+    }
+
+    private static NBTTagList merge(List<ItemStack> stacks) {
+        List<ItemStack> merged = new ArrayList<>();
+        for (ItemStack stack : stacks) {
+            if (stack == null || stack.getItem() == null || stack.stackSize <= 0) continue;
+            ItemStack same = null;
+            for (ItemStack other : merged) {
+                if (other.isItemEqual(stack) && ItemStack.areItemStackTagsEqual(other, stack)) same = other;
+            }
+            if (same == null) {
+                merged.add(stack.copy());
+            } else {
+                same.stackSize += stack.stackSize;
+            }
+        }
+        NBTTagList list = new NBTTagList();
         for (ItemStack stack : merged) {
             NBTTagCompound item = stack.writeToNBT(new NBTTagCompound());
             // The vanilla count is a byte.
             item.setInteger("amount", stack.stackSize);
-            items.appendTag(item);
+            list.appendTag(item);
         }
-        if (items.tagCount() > 0) tag.setTag("outputs", items);
-
-        FluidStack fluid = machine.mOutputFluid;
-        if (fluid == null || fluid.amount <= 0) return;
-        tag.setTag("outputFluid", fluid.writeToNBT(new NBTTagCompound()));
-        ItemStack icon = GTUtility.getFluidDisplayStack(fluid, false);
-        if (icon != null) tag.setTag("outputFluidIcon", icon.writeToNBT(new NBTTagCompound()));
+        return list;
     }
 
     private static void progress(NBTTagCompound tag, int progress, int max) {

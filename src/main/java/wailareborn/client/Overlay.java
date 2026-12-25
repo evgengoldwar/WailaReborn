@@ -11,7 +11,6 @@ import org.lwjgl.opengl.GL11;
 import wailareborn.Config;
 import wailareborn.api.Element;
 import wailareborn.client.render.Draw;
-import wailareborn.client.render.Items;
 import wailareborn.client.render.ModelRenderer;
 import wailareborn.mixins.early.AccessorPlayerControllerMP;
 
@@ -241,7 +240,7 @@ final class Overlay {
         Draw.text(title, 0, t.tool == null ? 0 : 1, theme.title, alpha);
         if (t.tool != null) {
             int left = width - TOOL_WIDTH;
-            if (alpha > 0.5f) Items.draw(t.tool, left, -1, 11, 1);
+            if (alpha > 0.5f) HarvestTool.draw(t.tool, left, -1, 11);
             if (t.harvestable) {
                 int green = Draw.fade(0xFF5BE06B, alpha);
                 Draw.line(left + 13, 5, left + 15.7f, 8, 1.5f, green);

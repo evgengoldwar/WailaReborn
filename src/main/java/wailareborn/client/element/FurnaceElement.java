@@ -11,7 +11,7 @@ import wailareborn.client.render.Items;
 /** Input and fuel, an arrow that fills up, and the output. */
 public class FurnaceElement extends Element {
 
-    private static final int ARROW = 24;
+    static final int ARROW = 24;
 
     private final ItemStack[] slots;
     private final float progress;
@@ -42,7 +42,7 @@ public class FurnaceElement extends Element {
         slot(slots[2], x + 36 + ARROW + 6, y + 1, alpha);
     }
 
-    private static void arrow(float x, float y, float progress, int argb) {
+    static void arrow(float x, float y, float progress, int argb) {
         float end = ARROW * progress;
         float shaft = ARROW - 8;
         if (end > 0.2f) Draw.line(x, y, x + Math.min(end, shaft), y, 3, argb);
@@ -52,7 +52,7 @@ public class FurnaceElement extends Element {
         }
     }
 
-    private static void slot(ItemStack stack, int x, int y, float alpha) {
+    static void slot(ItemStack stack, int x, int y, float alpha) {
         Draw.rounded(x, y, 17, 17, 2, Draw.fade(Theme.current().inset, alpha * 0.5f));
         if (stack != null && alpha > 0.5f) Items.draw(stack, x + 0.5f, y + 0.5f, 16, stack.stackSize);
     }

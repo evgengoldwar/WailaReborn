@@ -10,7 +10,6 @@ import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
-import net.minecraft.util.EnumChatFormatting;
 import net.minecraftforge.common.util.Constants;
 import net.minecraftforge.fluids.FluidStack;
 
@@ -19,12 +18,12 @@ import wailareborn.api.IBlockProvider;
 import wailareborn.api.Tooltip;
 import wailareborn.client.element.BarElement;
 import wailareborn.client.element.LineElement;
+import wailareborn.client.element.RecipeElement;
+import wailareborn.client.render.Items;
 
 /** Bars for the energy and recipe of GregTech machines. Does not use any GregTech classes. */
 public class GregTechProvider implements IBlockProvider {
 
-    /** More outputs than this are shown as a grid of icons without names. */
-    private static final int MAX_NAMED = 3;
     private static final String[] SUFFIXES = { "", "k", "M", "G", "T", "P", "E" };
 
     @Override
@@ -47,42 +46,58 @@ public class GregTechProvider implements IBlockProvider {
                 + " / "
                 + I18n.format("wailareborn.seconds", seconds(max));
             tooltip.add(new BarElement("recipe", (float) progress / max, 0x3FA9F5, label).withoutTrail());
-            outputs(data, tooltip);
+            if (showsRecipe(context.serverData)) recipe(data, (float) progress / max, tooltip);
         }
     }
 
-    private static void outputs(NBTTagCompound data, Tooltip tooltip) {
-        NBTTagList tags = data.getTagList("outputs", Constants.NBT.TAG_COMPOUND);
-        List<ItemStack> items = new ArrayList<>();
+    /** Whether the contents of the machine are already part of the recipe. */
+    static boolean showsRecipe(NBTTagCompound serverData) {
+        NBTTagCompound data = serverData.getCompoundTag("gregtech");
+        return data.getInteger("progress") > 0 && (data.hasKey("outputs") || data.hasKey("outputFluid"));
+    }
+
+    private static void recipe(NBTTagCompound data, float progress, Tooltip tooltip) {
+        List<ItemStack> outputs = stacks(data, "outputs");
+        FluidStack fluid = FluidStack.loadFluidStackFromNBT(data.getCompoundTag("outputFluid"));
+        ItemStack icon = ItemStack.loadItemStackFromNBT(data.getCompoundTag("outputFluidIcon"));
+        boolean hasFluid = fluid != null && icon != null;
+        if (hasFluid) {
+            icon.stackSize = fluid.amount;
+            outputs.add(icon);
+        }
+
+        if (outputs.size() == 1) {
+            ItemStack only = outputs.get(0);
+            String name = hasFluid ? fluid.getLocalizedName() : only.getDisplayName();
+            String amount = hasFluid ? fluid.amount + " mB" : "x " + only.stackSize;
+            // The amount is written next to the icon.
+            only.stackSize = 1;
+            tooltip.add(new RecipeElement(stacks(data, "inputs"), outputs, progress, name, amount));
+        } else if (!outputs.isEmpty()) {
+            tooltip.add(new RecipeElement(stacks(data, "inputs"), outputs, progress, null, null));
+        }
+
+        List<ItemStack> ready = stacks(data, "ready");
+        if (ready.isEmpty()) return;
+        LineElement line = new LineElement().text(tr("ready") + ": ");
+        for (ItemStack stack : ready) {
+            line.icon(stack)
+                .text(Items.shorten(stack.stackSize) + "  ");
+        }
+        tooltip.add(line);
+    }
+
+    private static List<ItemStack> stacks(NBTTagCompound data, String key) {
+        NBTTagList tags = data.getTagList(key, Constants.NBT.TAG_COMPOUND);
+        List<ItemStack> stacks = new ArrayList<>();
         for (int i = 0; i < tags.tagCount(); i++) {
             NBTTagCompound tag = tags.getCompoundTagAt(i);
             ItemStack stack = ItemStack.loadItemStackFromNBT(tag);
             if (stack == null) continue;
             stack.stackSize = tag.getInteger("amount");
-            items.add(stack);
+            stacks.add(stack);
         }
-        FluidStack fluid = FluidStack.loadFluidStackFromNBT(data.getCompoundTag("outputFluid"));
-        if (items.isEmpty() && fluid == null) return;
-
-        tooltip.text(tr("result") + ":");
-        if (items.size() > MAX_NAMED) {
-            tooltip.items(items);
-        } else {
-            for (ItemStack stack : items) {
-                tooltip.add(output(stack, stack.getDisplayName(), "x " + stack.stackSize));
-            }
-        }
-        if (fluid != null) {
-            ItemStack icon = ItemStack.loadItemStackFromNBT(data.getCompoundTag("outputFluidIcon"));
-            tooltip.add(output(icon, fluid.getLocalizedName(), fluid.amount + " mB"));
-        }
-    }
-
-    private static LineElement output(ItemStack icon, String name, String amount) {
-        LineElement line = new LineElement().text("  ");
-        if (icon != null) line.icon(icon);
-        return line.text(name + EnumChatFormatting.RESET + " ")
-            .text(EnumChatFormatting.GOLD + amount);
+        return stacks;
     }
 
     private static String seconds(int ticks) {
