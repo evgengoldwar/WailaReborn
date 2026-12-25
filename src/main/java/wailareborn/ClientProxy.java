@@ -1,8 +1,18 @@
 package wailareborn;
 
+import cpw.mods.fml.common.event.FMLInitializationEvent;
+import wailareborn.api.WailaRebornApi;
+import wailareborn.client.ClientHandler;
+import wailareborn.client.provider.VanillaBlockProvider;
+import wailareborn.client.provider.VanillaEntityProvider;
+
 public class ClientProxy extends CommonProxy {
 
-    // Override CommonProxy methods here, if you want a different behaviour on the client (e.g. registering renders).
-    // Don't forget to call the super methods as well.
-
+    @Override
+    public void init(FMLInitializationEvent event) {
+        super.init(event);
+        WailaRebornApi.registerBlockProvider(new VanillaBlockProvider());
+        WailaRebornApi.registerEntityProvider(new VanillaEntityProvider());
+        ClientHandler.register();
+    }
 }

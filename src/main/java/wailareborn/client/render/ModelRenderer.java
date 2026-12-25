@@ -1,0 +1,261 @@
+package wailareborn.client.render;
+
+import java.util.Collections;
+import java.util.Map;
+import java.util.Set;
+import java.util.WeakHashMap;
+
+import net.minecraft.block.Block;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.ScaledResolution;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.RenderBlocks;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.entity.Render;
+import net.minecraft.client.renderer.entity.RenderManager;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.client.renderer.tileentity.TileEntityRendererDispatcher;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityHanging;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.boss.EntityDragon;
+import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntityBeacon;
+import net.minecraft.util.ChunkCoordinates;
+import net.minecraft.util.MathHelper;
+import net.minecraftforge.client.ForgeHooksClient;
+
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
+
+import wailareborn.Config;
+import wailareborn.Errors;
+
+/** Draws the real block or the living entity inside a square of the interface. */
+public final class ModelRenderer {
+
+    private static final float PITCH = 28f;
+
+    /** Set while an entity is drawn here, so that its name tag can be suppressed. */
+    public static boolean renderingEntity;
+
+    private static final Set<Object> BROKEN = Collections.newSetFromMap(new WeakHashMap<>());
+
+    private ModelRenderer() {}
+
+    /** @param x centre of the square, in the current coordinates */
+    public static void block(IsolatedBlocks blocks, ItemStack fallback, float x, float y, float size, float partial) {
+        Block target = blocks.parts.values()
+            .iterator()
+            .next().block;
+        boolean drawn = false;
+        if (!BROKEN.contains(target)) {
+            GlGuard guard = new GlGuard();
+            try {
+                drawn = drawBlocks(blocks, x, y, size, partial);
+            } catch (Exception | LinkageError e) {
+                BROKEN.add(target);
+                Errors.report("model of " + target.getUnlocalizedName(), e);
+                GlGuard.resetTessellator();
+            } finally {
+                ForgeHooksClient.setRenderPass(-1);
+                Tessellator.instance.setTranslation(0, 0, 0);
+                guard.restore();
+            }
+        }
+        if (!drawn && fallback != null) {
+            float icon = size * 0.8f;
+            Items.draw(fallback, x - icon / 2, y - icon / 2, icon, 1);
+        }
+    }
+
+    private static boolean drawBlocks(IsolatedBlocks blocks, float x, float y, float size, float partial) {
+        int minX = Integer.MAX_VALUE, minY = minX, minZ = minX;
+        int maxX = Integer.MIN_VALUE, maxY = maxX, maxZ = maxX;
+        for (ChunkCoordinates c : blocks.parts.keySet()) {
+            minX = Math.min(minX, c.posX);
+            minY = Math.min(minY, c.posY);
+            minZ = Math.min(minZ, c.posZ);
+            maxX = Math.max(maxX, c.posX + 1);
+            maxY = Math.max(maxY, c.posY + 1);
+            maxZ = Math.max(maxZ, c.posZ + 1);
+        }
+        // Largest scale at which the spinning box stays inside the square.
+        double diagonal = Math.hypot(maxX - minX, maxZ - minZ);
+        double pitch = Math.toRadians(PITCH);
+        double height = (maxY - minY) * Math.cos(pitch) + diagonal * Math.sin(pitch);
+        float scale = (float) (size / Math.max(diagonal, height));
+        double centerX = (minX + maxX) / 2.0, centerY = (minY + maxY) / 2.0, centerZ = (minZ + maxZ) / 2.0;
+
+        boolean spin = Config.animations && "spin".equals(Config.blockRotation);
+        float yaw = spin ? (Minecraft.getSystemTime() % 12000L) * 360f / 12000f : 45f;
+
+        Minecraft mc = Minecraft.getMinecraft();
+        setup(x, y, scale, PITCH);
+        GL11.glRotatef(yaw, 0, 1, 0);
+
+        boolean drawn = false;
+        mc.getTextureManager()
+            .bindTexture(TextureMap.locationBlocksTexture);
+        RenderHelper.disableStandardItemLighting();
+        GL11.glShadeModel(GL11.GL_SMOOTH);
+        RenderBlocks renderer = new RenderBlocks(blocks);
+        Tessellator t = Tessellator.instance;
+        for (int pass = 0; pass < 2; pass++) {
+            ForgeHooksClient.setRenderPass(pass);
+            if (pass == 1) {
+                GL11.glEnable(GL11.GL_BLEND);
+                OpenGlHelper.glBlendFunc(770, 771, 1, 0);
+            } else {
+                GL11.glDisable(GL11.GL_BLEND);
+            }
+            t.startDrawingQuads();
+            t.setTranslation(-centerX, -centerY, -centerZ);
+            for (Map.Entry<ChunkCoordinates, IsolatedBlocks.Part> e : blocks.parts.entrySet()) {
+                ChunkCoordinates c = e.getKey();
+                Block block = e.getValue().block;
+                if (block.canRenderInPass(pass)) {
+                    drawn |= renderer.renderBlockByRenderType(block, c.posX, c.posY, c.posZ);
+                }
+            }
+            t.draw();
+            t.setTranslation(0, 0, 0);
+        }
+
+        TileEntityRendererDispatcher dispatcher = TileEntityRendererDispatcher.instance;
+        for (Map.Entry<ChunkCoordinates, IsolatedBlocks.Part> e : blocks.parts.entrySet()) {
+            IsolatedBlocks.Part part = e.getValue();
+            // The renderer of the beacon only draws the beam, which is 256 blocks high.
+            if (part.tile == null || part.tile.isInvalid()
+                || part.tile instanceof TileEntityBeacon
+                || !dispatcher.hasSpecialRenderer(part.tile)) continue;
+            ChunkCoordinates c = e.getKey();
+            lighting();
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glEnable(GL11.GL_ALPHA_TEST);
+            GL11.glColor4f(1, 1, 1, 1);
+            for (int pass = 0; pass < 2; pass++) {
+                if (!part.tile.shouldRenderInPass(pass)) continue;
+                ForgeHooksClient.setRenderPass(pass);
+                dispatcher.renderTileEntityAt(part.tile, c.posX - centerX, c.posY - centerY, c.posZ - centerZ, partial);
+            }
+            drawn = true;
+        }
+        return drawn;
+    }
+
+    /** @return false if the entity cannot be drawn */
+    public static boolean entity(Entity entity, float x, float y, float size, float partial) {
+        Render render = RenderManager.instance.getEntityRenderObject(entity);
+        if (render == null || BROKEN.contains(entity.getClass())) return false;
+
+        float width = Math.max(entity.width, 0.3f), height = Math.max(entity.height, 0.3f);
+        if (entity instanceof EntityDragon) {
+            // Its hitbox is a lot bigger than its model.
+            width = 9;
+            height = 5;
+        }
+        EntityHanging hanging = entity instanceof EntityHanging ? (EntityHanging) entity : null;
+        if (hanging != null) {
+            width = hanging.getWidthPixels() / 12f;
+            height = hanging.getHeightPixels() / 16f;
+        }
+        float scale = size * Math.min(0.98f / height, 0.7f / width);
+        float time = (Minecraft.getSystemTime() % 8000L) / 8000f * (float) Math.PI * 2;
+        float sway = Config.animations ? MathHelper.sin(time) : 0;
+
+        float yaw = entity.rotationYaw, prevYaw = entity.prevRotationYaw;
+        float pitch = entity.rotationPitch, prevPitch = entity.prevRotationPitch;
+        float viewX = RenderManager.instance.playerViewX, viewY = RenderManager.instance.playerViewY;
+        EntityLivingBase living = entity instanceof EntityLivingBase ? (EntityLivingBase) entity : null;
+        float body = 0, prevBody = 0, head = 0, prevHead = 0;
+
+        GlGuard guard = new GlGuard();
+        renderingEntity = true;
+        try {
+            setup(x, y, scale, 12f);
+            lighting();
+            GL11.glDisable(GL11.GL_BLEND);
+            GL11.glColor4f(1, 1, 1, 1);
+            RenderManager.instance.playerViewX = 0;
+            RenderManager.instance.playerViewY = 180;
+            if (living != null) {
+                body = living.renderYawOffset;
+                prevBody = living.prevRenderYawOffset;
+                head = living.rotationYawHead;
+                prevHead = living.prevRotationYawHead;
+                float bodyYaw = -28f + sway * 10f;
+                living.renderYawOffset = living.prevRenderYawOffset = bodyYaw;
+                living.rotationYawHead = living.prevRotationYawHead = bodyYaw + 14f + sway * 8f;
+                entity.rotationYaw = entity.prevRotationYaw = bodyYaw;
+                entity.rotationPitch = entity.prevRotationPitch = 0;
+            } else {
+                // Frames and paintings look away from their wall, turn them towards the viewer.
+                float facing = hanging != null ? hanging.hangingDirection * 90f : 0;
+                GL11.glRotatef(facing - 28f + sway * 10f, 0, 1, 0);
+            }
+            // Position of living entities is at their feet, of hanging ones in the middle, others have an offset.
+            float feet = living != null ? -height / 2 : hanging != null ? 0 : -height / 2 + entity.yOffset;
+            // Not through RenderManager.renderEntity, which would add a shadow and fire.
+            render.doRender(entity, 0, feet, 0, 0, partial);
+            return true;
+        } catch (Exception | LinkageError e) {
+            BROKEN.add(entity.getClass());
+            Errors.report("model of " + entity.getClass(), e);
+            GlGuard.resetTessellator();
+            return false;
+        } finally {
+            renderingEntity = false;
+            entity.rotationYaw = yaw;
+            entity.prevRotationYaw = prevYaw;
+            entity.rotationPitch = pitch;
+            entity.prevRotationPitch = prevPitch;
+            if (living != null) {
+                living.renderYawOffset = body;
+                living.prevRenderYawOffset = prevBody;
+                living.rotationYawHead = head;
+                living.prevRotationYawHead = prevHead;
+            }
+            RenderManager.instance.playerViewX = viewX;
+            RenderManager.instance.playerViewY = viewY;
+            guard.restore();
+        }
+    }
+
+    /** Limits drawing to a rectangle given in unscaled interface coordinates. */
+    public static void clip(ScaledResolution resolution, float x, float y, float w, float h) {
+        Minecraft mc = Minecraft.getMinecraft();
+        int f = resolution.getScaleFactor();
+        GL11.glEnable(GL11.GL_SCISSOR_TEST);
+        GL11.glScissor(
+            (int) (x * f),
+            (int) (mc.displayHeight - (y + h) * f),
+            Math.max(0, (int) Math.ceil(w * f)),
+            Math.max(0, (int) Math.ceil(h * f)));
+    }
+
+    public static void endClip() {
+        GL11.glDisable(GL11.GL_SCISSOR_TEST);
+    }
+
+    /** Moves to a space with y up and z towards the viewer. The matrix is popped by the guard. */
+    private static void setup(float x, float y, float scale, float pitch) {
+        GL11.glPushMatrix();
+        GL11.glTranslatef(x, y, 200);
+        GL11.glScalef(scale, -scale, scale);
+        GL11.glRotatef(pitch, 1, 0, 0);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GL11.glDepthMask(true);
+        GL11.glEnable(GL12.GL_RESCALE_NORMAL);
+        GL11.glEnable(GL11.GL_COLOR_MATERIAL);
+        OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
+    }
+
+    private static void lighting() {
+        GL11.glPushMatrix();
+        GL11.glLoadIdentity();
+        RenderHelper.enableStandardItemLighting();
+        GL11.glPopMatrix();
+    }
+}

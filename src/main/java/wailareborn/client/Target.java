@@ -1,0 +1,245 @@
+package wailareborn.client;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockCrops;
+import net.minecraft.block.BlockLiquid;
+import net.minecraft.block.BlockStem;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.IEntityMultiPart;
+import net.minecraft.entity.INpc;
+import net.minecraft.entity.boss.EntityDragonPart;
+import net.minecraft.entity.boss.IBossDisplayData;
+import net.minecraft.entity.item.EntityItemFrame;
+import net.minecraft.entity.item.EntityMinecart;
+import net.minecraft.entity.monster.IMob;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.EnumRarity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumChatFormatting;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.StatCollector;
+import net.minecraft.world.World;
+import net.minecraftforge.common.ForgeHooks;
+import net.minecraftforge.fluids.IFluidBlock;
+
+import cpw.mods.fml.common.Loader;
+import cpw.mods.fml.common.ModContainer;
+import cpw.mods.fml.common.registry.EntityRegistry;
+import cpw.mods.fml.common.registry.GameRegistry;
+import wailareborn.Config;
+import wailareborn.Errors;
+import wailareborn.api.BlockContext;
+import wailareborn.api.IBlockProvider;
+import wailareborn.api.IEntityProvider;
+import wailareborn.api.Tooltip;
+import wailareborn.api.WailaRebornApi;
+import wailareborn.client.render.Draw;
+import wailareborn.client.render.IsolatedBlocks;
+import wailareborn.network.RemoteData;
+import wailareborn.network.RequestMessage;
+
+/** Everything the overlay shows about one block or entity. Immutable, rebuilt every tick. */
+final class Target {
+
+    /** Equal for as long as the player looks at the same thing. */
+    final String key;
+    final String title;
+    final String modName;
+    final int accent;
+    final Tooltip tooltip = new Tooltip();
+    /** Where to get server data from, null if there is none. */
+    final RequestMessage request;
+
+    /** Exactly one of these is set. */
+    final IsolatedBlocks blocks;
+    final Entity entity;
+
+    final ItemStack stack;
+    /** Icon of the tool for the block, may be null. */
+    final ItemStack tool;
+    final boolean harvestable;
+
+    private Target(World world, EntityPlayer player, MovingObjectPosition hit) {
+        int x = hit.blockX, y = hit.blockY, z = hit.blockZ;
+        Block block = world.getBlock(x, y, z);
+        int meta = world.getBlockMetadata(x, y, z);
+        TileEntity tile = world.getTileEntity(x, y, z);
+
+        entity = null;
+        blocks = new IsolatedBlocks(world, x, y, z);
+        stack = pick(world, player, hit, block, meta);
+        key = x + "," + y + "," + z + "," + Block.getIdFromBlock(block);
+        title = blockName(block, stack);
+        modName = blockMod(block);
+        accent = blockAccent(block, meta, stack);
+        request = tile == null ? null : RequestMessage.tile(x, y, z);
+
+        boolean fluid = isFluid(block);
+        tool = fluid || !Config.showHarvest ? null : HarvestTool.find(block, meta);
+        harvestable = tool != null && canHarvest(block, player, meta);
+
+        BlockContext context = new BlockContext(
+            player,
+            world,
+            x,
+            y,
+            z,
+            hit.sideHit,
+            block,
+            meta,
+            tile,
+            stack,
+            request == null ? new NBTTagCompound() : RemoteData.get(request));
+        for (IBlockProvider provider : WailaRebornApi.BLOCK_PROVIDERS) {
+            try {
+                provider.append(context, tooltip);
+            } catch (Exception | LinkageError e) {
+                Errors.report(provider.getClass() + " for " + block.getUnlocalizedName(), e);
+            }
+        }
+        if (Minecraft.getMinecraft().gameSettings.advancedItemTooltips) {
+            tooltip.text(EnumChatFormatting.DARK_GRAY + Block.blockRegistry.getNameForObject(block) + ":" + meta);
+        }
+    }
+
+    private Target(Entity entity) {
+        this.entity = entity;
+        blocks = null;
+        stack = null;
+        tool = null;
+        harvestable = false;
+        key = "entity" + entity.getEntityId();
+        title = entityName(entity);
+        modName = entityMod(entity);
+        accent = entityAccent(entity);
+        request = entity instanceof EntityLivingBase ? RequestMessage.entity(entity.getEntityId()) : null;
+        for (IEntityProvider provider : WailaRebornApi.ENTITY_PROVIDERS) {
+            try {
+                provider.append(entity, request == null ? new NBTTagCompound() : RemoteData.get(request), tooltip);
+            } catch (Exception | LinkageError e) {
+                Errors.report(provider.getClass() + " for " + entity.getClass(), e);
+            }
+        }
+    }
+
+    /** @return null if there is nothing to show */
+    static Target of(MovingObjectPosition hit) {
+        Minecraft mc = Minecraft.getMinecraft();
+        if (hit == null) return null;
+        if (hit.typeOfHit == MovingObjectPosition.MovingObjectType.ENTITY) {
+            Entity entity = hit.entityHit;
+            if (entity instanceof EntityDragonPart) {
+                IEntityMultiPart whole = ((EntityDragonPart) entity).entityDragonObj;
+                if (whole instanceof Entity) entity = (Entity) whole;
+            }
+            return new Target(entity);
+        }
+        if (hit.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK
+            || mc.theWorld.isAirBlock(hit.blockX, hit.blockY, hit.blockZ)) return null;
+        return new Target(mc.theWorld, mc.thePlayer, hit);
+    }
+
+    private static boolean isFluid(Block block) {
+        return block instanceof BlockLiquid || block instanceof IFluidBlock;
+    }
+
+    private static boolean canHarvest(Block block, EntityPlayer player, int meta) {
+        try {
+            return ForgeHooks.canHarvestBlock(block, player, meta);
+        } catch (Exception e) {
+            Errors.report("harvest check of " + block.getUnlocalizedName(), e);
+            return false;
+        }
+    }
+
+    private static ItemStack pick(World world, EntityPlayer player, MovingObjectPosition hit, Block block, int meta) {
+        try {
+            ItemStack picked = block.getPickBlock(hit, world, hit.blockX, hit.blockY, hit.blockZ, player);
+            if (picked != null && picked.getItem() != null) return picked;
+        } catch (Exception | LinkageError e) {
+            Errors.report("item of " + block.getUnlocalizedName(), e);
+        }
+        Item item = Item.getItemFromBlock(block);
+        return item == null ? null : new ItemStack(item, 1, block.damageDropped(meta));
+    }
+
+    private static String blockName(Block block, ItemStack stack) {
+        // Their item is the seed, which has a different name than the plant.
+        if (block instanceof BlockCrops || block instanceof BlockStem) {
+            String key = block.getUnlocalizedName() + ".name";
+            if (StatCollector.canTranslate(key)) return StatCollector.translateToLocal(key);
+        }
+        if (stack != null && !isFluid(block)) {
+            try {
+                String name = stack.getDisplayName();
+                if (name != null && !name.isEmpty()) return name;
+            } catch (Exception e) {
+                Errors.report("name of " + block.getUnlocalizedName(), e);
+            }
+        }
+        return block.getLocalizedName();
+    }
+
+    private static String blockMod(Block block) {
+        GameRegistry.UniqueIdentifier id = GameRegistry.findUniqueIdentifierFor(block);
+        if (id == null || "minecraft".equals(id.modId)) return "Minecraft";
+        ModContainer mod = Loader.instance()
+            .getIndexedModList()
+            .get(id.modId);
+        return mod == null ? id.modId : mod.getName();
+    }
+
+    private static int blockAccent(Block block, int meta, ItemStack stack) {
+        try {
+            if (stack != null) {
+                EnumRarity rarity = stack.getRarity();
+                if (rarity == EnumRarity.uncommon) return 0xFFE65C;
+                if (rarity == EnumRarity.rare) return 0x5CE6FF;
+                if (rarity == EnumRarity.epic) return 0xE66BFF;
+            }
+            return Draw.brighten(block.getMapColor(meta).colorValue);
+        } catch (Exception e) {
+            return 0x9AA0B0;
+        }
+    }
+
+    private static String entityName(Entity entity) {
+        if (entity instanceof EntityItemFrame) return I18n.format("item.frame.name");
+        if (entity instanceof EntityMinecart && !((EntityMinecart) entity).hasCustomInventoryName()) {
+            ItemStack cart = ((EntityMinecart) entity).getCartItem();
+            if (cart != null) return cart.getDisplayName();
+        }
+        String name = entity.getCommandSenderName();
+        // Entities without a translation are called "entity.Something.name".
+        if (name.startsWith("entity.") && name.endsWith(".name")) {
+            name = name.substring(7, name.length() - 5);
+            String translated = I18n.format("wailareborn.entity." + name);
+            if (!translated.startsWith("wailareborn.")) return translated;
+            name = name.substring(name.lastIndexOf('.') + 1);
+        }
+        return name;
+    }
+
+    private static String entityMod(Entity entity) {
+        EntityRegistry.EntityRegistration registration = EntityRegistry.instance()
+            .lookupModSpawn(entity.getClass(), false);
+        return registration == null ? "Minecraft"
+            : registration.getContainer()
+                .getName();
+    }
+
+    private static int entityAccent(Entity entity) {
+        if (entity instanceof IBossDisplayData) return 0xC86BFF;
+        if (entity instanceof EntityPlayer) return 0x5CB8FF;
+        if (entity instanceof IMob) return 0xFF5F5F;
+        if (entity instanceof INpc) return 0xFFC857;
+        if (entity instanceof EntityLivingBase) return 0x6BE07A;
+        return 0x9AA0B0;
+    }
+}
