@@ -16,7 +16,7 @@ public class FluidElement extends BarElement {
 
     /** Bar of a tank with its contents and size as text. */
     public static BarElement tank(String key, FluidStack fluid, int capacity) {
-        String size = " / " + Numbers.of("fluids", capacity) + " L";
+        String size = " / " + Numbers.whole("fluids", capacity) + " L";
         if (fluid == null || fluid.amount <= 0) {
             return new BarElement(key, 0, 0, I18n.format("wailareborn.empty") + size);
         }

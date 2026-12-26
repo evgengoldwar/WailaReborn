@@ -96,6 +96,17 @@ public class Config {
         read();
     }
 
+    /** Changes the same setting of all bars. */
+    public static void setAllBars(String setting, String value) {
+        for (String kind : BarStyle.kinds()) property(BARS, kind + "." + setting).set(value);
+        read();
+    }
+
+    /** Puts everything but the colours back to the defaults. */
+    public static void resetBarShapes() {
+        for (String kind : BarStyle.kinds()) reset(BARS, BarStyle.settings(kind, true, false));
+    }
+
     public static void resetBars() {
         for (String kind : BarStyle.kinds()) reset(BARS, BarStyle.settings(kind, true, true));
     }

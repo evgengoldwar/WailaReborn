@@ -31,7 +31,8 @@ import wailareborn.client.render.ModelRenderer;
 public class BarsScreen extends GuiScreen {
 
     private static final int PADDING = 8;
-    private static final int HEADER = 36;
+    private static final int TABS = 21;
+    private static final int HEADER = 54;
     private static final int FOOTER = 24;
     /** Name, the highest bar and the space around them. */
     private static final int CELL = 38;
@@ -47,6 +48,8 @@ public class BarsScreen extends GuiScreen {
     private final ScrollBar settingsBar = new ScrollBar(), barsBar = new ScrollBar();
     private ScaledResolution resolution;
     private int panelWidth;
+    /** Whether the settings are for all bars instead of the selected one. */
+    private boolean all;
     /** Row whose slider is held. */
     private SettingRow held;
 
@@ -67,19 +70,33 @@ public class BarsScreen extends GuiScreen {
         held = null;
         String bars = Config.BARS, prefix = kind + ".";
         rows.clear();
-        rows.add(new SettingRow.Styles(bars, prefix + "style", kind));
-        rows.add(new SettingRow.Choice(bars, prefix + "colors"));
-        rows.add(new SettingRow.Color(bars, prefix + "color1"));
-        rows.add(new SettingRow.Color(bars, prefix + "color2"));
-        rows.add(new SettingRow.Slider(bars, prefix + "height", 1, "%.0f", 1));
-        rows.add(new SettingRow.Slider(bars, prefix + "radius", 0.5, "%.1f", 1));
-        rows.add(new SettingRow.Slider(bars, prefix + "background", 0.05, "%.0f%%", 100));
-        rows.add(new SettingRow.Choice(bars, prefix + "label"));
+        add(new SettingRow.Styles(bars, prefix + "style", kind));
+        if (!all) {
+            rows.add(new SettingRow.Choice(bars, prefix + "colors"));
+            rows.add(new SettingRow.Color(bars, prefix + "color1"));
+            rows.add(new SettingRow.Color(bars, prefix + "color2"));
+        }
+        add(new SettingRow.Slider(bars, prefix + "size", 1, "%.0f", 1));
+        add(new SettingRow.Slider(bars, prefix + "radius", 0.5, "%.1f", 1));
+        add(new SettingRow.Slider(bars, prefix + "background", 0.05, "%.0f%%", 100));
+        add(new SettingRow.Choice(bars, prefix + "label"));
         // The others only have percentages, times or small numbers.
-        if (BarStyle.hasNumbers(kind)) rows.add(new SettingRow.Choice(bars, prefix + "numbers"));
+        if (all || BarStyle.hasNumbers(kind)) add(new SettingRow.Choice(bars, prefix + "numbers"));
+        if (all) return;
         rows.add(new SettingRow.Title("bars.all"));
         rows.add(new SettingRow.Link("bars.copyShape", () -> Config.copyBar(selected, false)));
         rows.add(new SettingRow.Link("bars.copyAll", () -> Config.copyBar(selected, true)));
+    }
+
+    /** Adds a setting that can also be changed for all bars at once. */
+    private void add(SettingRow row) {
+        rows.add(all ? row.forAllBars() : row);
+    }
+
+    private void setAll(boolean all) {
+        this.all = all;
+        settingsBar.by(-settingsBar.offset());
+        select(selected);
     }
 
     @Override
@@ -154,6 +171,14 @@ public class BarsScreen extends GuiScreen {
         return y;
     }
 
+    private int tabWidth() {
+        return (panelWidth - PADDING * 2 - 2) / 2;
+    }
+
+    private int tabX(int index) {
+        return PADDING + index * (tabWidth() + 2);
+    }
+
     private int buttonWidth() {
         return (panelWidth - PADDING * 2 - 4) / 3;
     }
@@ -191,7 +216,7 @@ public class BarsScreen extends GuiScreen {
         int x = cellX(index), y = cellY(index), w = cellWidth(), h = CELL - 4;
         if (y + h < 0 || y > height) return;
         Theme theme = Theme.current();
-        boolean active = kind.equals(selected);
+        boolean active = all || kind.equals(selected);
         Draw.rounded(x, y, w, h, 4, theme.top, theme.bottom);
         int border = active ? 0xFF7D9BFF : hovered ? 0x90FFFFFF : 0x28FFFFFF;
         Draw.border(x, y, w, h, 4, active ? 1 : 0.5f, border, border);
@@ -228,8 +253,10 @@ public class BarsScreen extends GuiScreen {
                 return new BarElement(key, part, CellsElement.color(part), Math.round(part * 32) + " / 32")
                     .withoutTrail();
             case "cells":
-                String bytes = I18n
-                    .format("wailareborn.bytes", Numbers.of(kind, Math.round(part * 65536)), Numbers.of(kind, 65536));
+                String bytes = I18n.format(
+                    "wailareborn.bytes",
+                    Numbers.of(kind, Math.round(part * 65536)),
+                    Numbers.whole(kind, 65536));
                 return new BarElement(key, part, CellsElement.color(part), bytes).withoutTrail();
             case "mods":
                 return new BarElement(key, part, 0xD13A30, numbers(kind, part, 40000) + " RF").withoutTrail();
@@ -247,7 +274,13 @@ public class BarsScreen extends GuiScreen {
         drawRect(0, 0, panelWidth, height, 0xE0151821);
         drawRect(panelWidth - 1, 0, panelWidth, height, 0xFF2C3040);
         fontRendererObj.drawStringWithShadow(I18n.format("wailareborn.config.bars"), x, 8, 0xFFFFFFFF);
-        fontRendererObj.drawStringWithShadow(I18n.format("wailareborn.bar." + selected), x, 21, 0xFF7D9BFF);
+        for (int i = 0; i < 2; i++) {
+            String text = I18n.format(i == 0 ? "wailareborn.gui.bars.one" : "wailareborn.gui.bars.every");
+            boolean active = all == (i == 1);
+            Widgets.button(fontRendererObj, text, tabX(i), TABS, tabWidth(), mouseX, mouseY, active, true);
+        }
+        String name = I18n.format(all ? "wailareborn.gui.bars.colors" : "wailareborn.bar." + selected);
+        fontRendererObj.drawStringWithShadow(fontRendererObj.trimStringToWidth(name, w), x, 42, 0xFF7D9BFF);
 
         SettingRow hovered = settingsBar.isHeld() || settingsBar.over(mouseX, mouseY) ? null : rowAt(mouseX, mouseY);
         ModelRenderer.clip(resolution, 0, HEADER, panelWidth, listHeight());
@@ -308,12 +341,21 @@ public class BarsScreen extends GuiScreen {
                 return;
             }
             String kind = kindAt(mouseX, mouseY);
-            if (kind != null) select(kind);
+            if (kind == null) return;
+            all = false;
+            select(kind);
             return;
+        }
+        for (int i = 0; i < 2; i++) {
+            if (Widgets.over(tabX(i), TABS, tabWidth(), mouseX, mouseY)) {
+                setAll(i == 1);
+                return;
+            }
         }
         int footer = height - 19;
         if (Widgets.over(buttonX(0), footer, buttonWidth(), mouseX, mouseY)) {
-            Config.reset(Config.BARS, BarStyle.settings(selected, true, true));
+            if (all) Config.resetBarShapes();
+            else Config.reset(Config.BARS, BarStyle.settings(selected, true, true));
         } else if (Widgets.over(buttonX(1), footer, buttonWidth(), mouseX, mouseY)) {
             Config.resetBars();
         } else if (Widgets.over(buttonX(2), footer, buttonWidth(), mouseX, mouseY)) {

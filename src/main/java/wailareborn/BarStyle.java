@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import net.minecraftforge.common.config.Configuration;
+import net.minecraftforge.common.config.Property;
 
 /** Look of one kind of progress bar. Read from the config, where every kind has its own settings. */
 public final class BarStyle {
@@ -17,6 +18,7 @@ public final class BarStyle {
     public static final String[] NUMBERS = { "comma", "dot", "space", "plain", "short", "scientific", "hex" };
     private static final List<String> WITH_NUMBERS = Arrays.asList("energy", "fluids", "network", "cells", "mods");
 
+    private static final int HEIGHT = 13, OLD_HEIGHT = 11;
     /** Bars of other mods. */
     private static final String OTHER = "mods";
     /** Name of each kind with its first and second colour, in the order of the settings. */
@@ -37,7 +39,7 @@ public final class BarStyle {
         KINDS.put("crafting", new int[] { 0x3FA9F5, 0x5BE06B });
         KINDS.put(OTHER, new int[] { 0xD13A30, 0xF2C230 });
     }
-    private static final String[] SHAPE = { "style", "height", "radius", "background", "label", "numbers" };
+    private static final String[] SHAPE = { "style", "size", "radius", "background", "label", "numbers" };
     private static final String[] PAINT = { "colors", "color1", "color2" };
 
     private static final Map<String, BarStyle> CURRENT = new LinkedHashMap<>();
@@ -138,6 +140,12 @@ public final class BarStyle {
     static void read(Configuration c) {
         for (Map.Entry<String, int[]> kind : KINDS.entrySet()) {
             String prefix = kind.getKey() + ".";
+            // Files from when the bars were lower. Only a height that the player has chosen is kept.
+            Property old = c.getCategory(Config.BARS)
+                .remove(prefix + "height");
+            int height = old == null ? OLD_HEIGHT : old.getInt(OLD_HEIGHT);
+            if (height != OLD_HEIGHT) c.get(Config.BARS, prefix + "size", HEIGHT)
+                .set(height);
             int first = kind.getValue()[0], second = kind.getValue()[1];
             CURRENT.put(
                 kind.getKey(),
@@ -150,7 +158,7 @@ public final class BarStyle {
                     Config.color(
                         c.getString(prefix + "color2", Config.BARS, String.format("#%06X", second), "Second colour"),
                         second),
-                    c.getInt(prefix + "height", Config.BARS, 11, 5, 18, "Height of the bar"),
+                    c.getInt(prefix + "size", Config.BARS, HEIGHT, 5, 18, "Height of the bar"),
                     c.getFloat(
                         prefix + "radius",
                         Config.BARS,

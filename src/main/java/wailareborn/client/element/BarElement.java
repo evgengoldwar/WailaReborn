@@ -18,7 +18,7 @@ public class BarElement extends Element {
 
     private static final int TEXT_HEIGHT = 9;
     /** Distance of the text from the ends of the bar. */
-    private static final int TEXT_MARGIN = 5;
+    private static final int TEXT_MARGIN = 8;
     private static final int WHITE = 0xFFFFFFFF, BLACK = 0xFF000000;
 
     private final String key;

@@ -125,7 +125,7 @@ public class NetworkProvider implements IBlockProvider {
 
     public static void bytes(long used, long total, Tooltip tooltip) {
         float part = (float) ((double) used / total);
-        String label = I18n.format("wailareborn.bytes", Numbers.of("cells", used), Numbers.of("cells", total));
+        String label = I18n.format("wailareborn.bytes", Numbers.of("cells", used), Numbers.whole("cells", total));
         tooltip.row("cells")
             .add(new BarElement("ae.cells", part, CellsElement.color(part), label).withoutTrail());
     }

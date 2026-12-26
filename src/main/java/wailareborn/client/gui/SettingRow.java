@@ -25,6 +25,7 @@ abstract class SettingRow {
     final int height;
     /** Height of the last click, relative to the row. */
     int mouseY;
+    private boolean allBars;
 
     private SettingRow(String category, String name, int height) {
         this.category = category;
@@ -61,8 +62,18 @@ abstract class SettingRow {
         return Config.property(category, name);
     }
 
+    /** Makes this the setting of all bars at once. It shows the value of the one that it was made for. */
+    SettingRow forAllBars() {
+        allBars = true;
+        return this;
+    }
+
     protected void set(String value) {
-        Config.set(category, name, value);
+        if (allBars) {
+            Config.setAllBars(name.substring(name.indexOf('.') + 1), value);
+        } else {
+            Config.set(category, name, value);
+        }
     }
 
     protected static void drawLabel(FontRenderer font, String text, int x, int y, int width, int color) {
