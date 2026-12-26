@@ -39,7 +39,7 @@ final class Samples {
                 tooltip.add(FluidElement.tank("sample.water", new FluidStack(FluidRegistry.WATER, 24000), 64000));
                 break;
             case "energy":
-                tooltip.bar("sample.energy", 0.6f, 0xE8B923, "314.57k / 524.28k EU");
+                tooltip.bar("sample.energy", 0.6f, 0xE8B923, Numbers.of("energy", 314572, 524288) + " EU");
                 break;
             case "problems":
                 tooltip.add(new ToolsElement(tr("problems"), HarvestTool.maintenance(0b101001)));
@@ -91,7 +91,11 @@ final class Samples {
                 NetworkProvider.channels(5, 8, tooltip);
                 break;
             case "aeEnergy":
-                tooltip.bar("sample.network", 0.75f, 0x9B6BFF, tr("network") + ": 1.2M / 1.6M AE");
+                tooltip.bar(
+                    "sample.network",
+                    0.75f,
+                    0x9B6BFF,
+                    tr("network") + ": " + Numbers.of("network", 1200000, 1600000) + " AE");
                 break;
             case "aeUsage":
                 NetworkProvider.usage(86.4, 120, tooltip);

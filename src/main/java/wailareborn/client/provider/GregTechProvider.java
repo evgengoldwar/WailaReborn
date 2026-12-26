@@ -16,6 +16,7 @@ import wailareborn.api.BlockContext;
 import wailareborn.api.IBlockProvider;
 import wailareborn.api.Tooltip;
 import wailareborn.client.HarvestTool;
+import wailareborn.client.Numbers;
 import wailareborn.client.element.BarElement;
 import wailareborn.client.element.MachineElement;
 import wailareborn.client.element.ToolsElement;
@@ -23,16 +24,13 @@ import wailareborn.client.element.ToolsElement;
 /** Bars for the energy and recipe of GregTech machines. Does not use any GregTech classes. */
 public class GregTechProvider implements IBlockProvider {
 
-    private static final String[] SUFFIXES = { "", "k", "M", "G", "T", "P", "E" };
-
     @Override
     public void append(BlockContext context, Tooltip tooltip) {
         NBTTagCompound data = context.serverData.getCompoundTag("gregtech");
         long stored = data.getLong("eu"), capacity = data.getLong("maxEu");
         if (capacity > 0) {
             // Steam is not here, steam machines already show it as a fluid.
-            boolean exact = capacity < 100000;
-            String label = (exact ? stored + " / " + capacity : compact(stored) + " / " + compact(capacity)) + " EU";
+            String label = Numbers.of("energy", stored, capacity) + " EU";
             tooltip.row("energy")
                 .add(new BarElement("eu", (float) ((double) stored / capacity), 0xE8B923, label).withoutTrail());
         }
@@ -103,19 +101,5 @@ public class GregTechProvider implements IBlockProvider {
 
     private static String seconds(int ticks) {
         return String.format(Locale.ROOT, "%.1f", ticks / 20f);
-    }
-
-    /** Short form such as 1.25M. Rounds down, so that only a full storage looks full. */
-    static String compact(long value) {
-        if (value < 1000) return Long.toString(value);
-        int power = 0;
-        long unit = 1;
-        while (power < SUFFIXES.length - 1 && value / unit >= 1000) {
-            unit *= 1000;
-            power++;
-        }
-        long hundredths = value / (unit / 100);
-        String text = String.format(Locale.ROOT, "%d.%02d", hundredths / 100, hundredths % 100);
-        return text.replaceAll("\\.?0+$", "") + SUFFIXES[power];
     }
 }

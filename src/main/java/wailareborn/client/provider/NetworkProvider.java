@@ -1,6 +1,6 @@
 package wailareborn.client.provider;
 
-import static wailareborn.client.provider.GregTechProvider.compact;
+import static wailareborn.client.Numbers.compact;
 import static wailareborn.client.provider.VanillaBlockProvider.seconds;
 import static wailareborn.client.provider.VanillaBlockProvider.tr;
 
@@ -17,6 +17,7 @@ import net.minecraftforge.fluids.FluidStack;
 import wailareborn.api.BlockContext;
 import wailareborn.api.IBlockProvider;
 import wailareborn.api.Tooltip;
+import wailareborn.client.Numbers;
 import wailareborn.client.element.BarElement;
 import wailareborn.client.element.CellsElement;
 import wailareborn.client.element.IconElement;
@@ -63,7 +64,7 @@ public class NetworkProvider implements IBlockProvider {
     private static void energy(NBTTagCompound energy, Tooltip tooltip) {
         double stored = energy.getDouble("stored"), max = energy.getDouble("max");
         if (max > 0) {
-            String label = tr("network") + ": " + compact((long) stored) + " / " + compact((long) max) + " AE";
+            String label = tr("network") + ": " + Numbers.of("network", (long) stored, (long) max) + " AE";
             tooltip.row("aeEnergy")
                 .add(new BarElement("ae.energy", (float) (stored / max), 0x9B6BFF, label).withoutTrail());
         }
@@ -124,7 +125,7 @@ public class NetworkProvider implements IBlockProvider {
 
     public static void bytes(long used, long total, Tooltip tooltip) {
         float part = (float) ((double) used / total);
-        String label = I18n.format("wailareborn.bytes", compact(used), compact(total));
+        String label = I18n.format("wailareborn.bytes", Numbers.of("cells", used), Numbers.of("cells", total));
         tooltip.row("cells")
             .add(new BarElement("ae.cells", part, CellsElement.color(part), label).withoutTrail());
     }

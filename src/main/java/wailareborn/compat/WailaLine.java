@@ -2,7 +2,6 @@ package wailareborn.compat;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.regex.Matcher;
 
 import net.minecraft.client.resources.I18n;
@@ -16,6 +15,7 @@ import mcp.mobius.waila.api.impl.ModuleRegistrar;
 import wailareborn.api.Element;
 import wailareborn.api.Tooltip;
 import wailareborn.client.LangLines;
+import wailareborn.client.Numbers;
 import wailareborn.client.Rows;
 import wailareborn.client.element.BarElement;
 import wailareborn.client.element.LineElement;
@@ -77,7 +77,7 @@ final class WailaLine {
                         key,
                         (float) amount / Math.max(1, capacity),
                         0xD13A30,
-                        String.format(Locale.ROOT, "%,d / %,d RF", amount, capacity)).withoutTrail());
+                        Numbers.of("mods", amount, capacity) + " RF").withoutTrail());
             } else {
                 IWailaTooltipRenderer renderer = ModuleRegistrar.instance()
                     .getTooltipRenderer(name);

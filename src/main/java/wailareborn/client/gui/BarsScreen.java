@@ -19,6 +19,7 @@ import cpw.mods.fml.common.Loader;
 import wailareborn.BarStyle;
 import wailareborn.Config;
 import wailareborn.client.Animation;
+import wailareborn.client.Numbers;
 import wailareborn.client.Theme;
 import wailareborn.client.element.BarElement;
 import wailareborn.client.element.CellsElement;
@@ -74,6 +75,8 @@ public class BarsScreen extends GuiScreen {
         rows.add(new SettingRow.Slider(bars, prefix + "radius", 0.5, "%.1f", 1));
         rows.add(new SettingRow.Slider(bars, prefix + "background", 0.05, "%.0f%%", 100));
         rows.add(new SettingRow.Choice(bars, prefix + "label"));
+        // The others only have percentages, times or small numbers.
+        if (BarStyle.hasNumbers(kind)) rows.add(new SettingRow.Choice(bars, prefix + "numbers"));
         rows.add(new SettingRow.Title("bars.all"));
         rows.add(new SettingRow.Link("bars.copyShape", () -> Config.copyBar(selected, false)));
         rows.add(new SettingRow.Link("bars.copyAll", () -> Config.copyBar(selected, true)));
@@ -206,7 +209,7 @@ public class BarsScreen extends GuiScreen {
         String key = "sample." + kind;
         switch (kind) {
             case "energy":
-                return new BarElement(key, part, 0xE8B923, compact(part, 512) + "k / 512k EU").withoutTrail();
+                return new BarElement(key, part, 0xE8B923, numbers(kind, part, 65536) + " EU").withoutTrail();
             case "recipe":
                 String left = String.format("%.1f", part * 10);
                 String label = I18n.format("wailareborn.recipe") + ": " + left + " / ";
@@ -218,21 +221,25 @@ public class BarsScreen extends GuiScreen {
             case "health":
                 int color = part > 0.5f ? Draw.mix(0xF2C230, 0x4CC94A, part * 2 - 1)
                     : Draw.mix(0xE5383B, 0xF2C230, part * 2);
-                return new BarElement(key, part, color, compact(part, 20) + " / 20");
+                return new BarElement(key, part, color, Math.round(part * 20) + " / 20");
             case "network":
-                return new BarElement(key, part, 0x9B6BFF, compact(part, 800) + "k / 800k AE").withoutTrail();
+                return new BarElement(key, part, 0x9B6BFF, numbers(kind, part, 80000) + " AE").withoutTrail();
             case "channels":
-                return new BarElement(key, part, CellsElement.color(part), compact(part, 32) + " / 32").withoutTrail();
+                return new BarElement(key, part, CellsElement.color(part), Math.round(part * 32) + " / 32")
+                    .withoutTrail();
             case "cells":
-                String bytes = I18n.format("wailareborn.bytes", compact(part, 256) + "k", "256k");
+                String bytes = I18n
+                    .format("wailareborn.bytes", Numbers.of(kind, Math.round(part * 65536)), Numbers.of(kind, 65536));
                 return new BarElement(key, part, CellsElement.color(part), bytes).withoutTrail();
+            case "mods":
+                return new BarElement(key, part, 0xD13A30, numbers(kind, part, 40000) + " RF").withoutTrail();
             default:
                 return new BarElement(key, part, BarStyle.standardColor(kind), percent).withoutTrail();
         }
     }
 
-    private static String compact(float part, int max) {
-        return Integer.toString(Math.round(part * max));
+    private static String numbers(String kind, float part, int max) {
+        return Numbers.of(kind, Math.round(part * max), max);
     }
 
     private void panel(int mouseX, int mouseY) {

@@ -1,6 +1,7 @@
 package wailareborn;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,6 +14,8 @@ public final class BarStyle {
     public static final String[] STYLES = { "classic", "flat", "segments", "stripes", "neon", "wave", "pixel", "line" };
     public static final String[] COLORS = { "auto", "custom", "gradient", "level", "rainbow" };
     public static final String[] LABELS = { "center", "left", "right", "hidden" };
+    public static final String[] NUMBERS = { "comma", "dot", "space", "plain", "short", "scientific", "hex" };
+    private static final List<String> WITH_NUMBERS = Arrays.asList("energy", "fluids", "network", "cells", "mods");
 
     /** Bars of other mods. */
     private static final String OTHER = "mods";
@@ -34,7 +37,7 @@ public final class BarStyle {
         KINDS.put("crafting", new int[] { 0x3FA9F5, 0x5BE06B });
         KINDS.put(OTHER, new int[] { 0xD13A30, 0xF2C230 });
     }
-    private static final String[] SHAPE = { "style", "height", "radius", "background", "label" };
+    private static final String[] SHAPE = { "style", "height", "radius", "background", "label", "numbers" };
     private static final String[] PAINT = { "colors", "color1", "color2" };
 
     private static final Map<String, BarStyle> CURRENT = new LinkedHashMap<>();
@@ -49,9 +52,11 @@ public final class BarStyle {
     /** Opacity of the empty part, 0..1. */
     public final float background;
     public final String label;
+    /** How large numbers are written. */
+    public final String numbers;
 
     private BarStyle(String style, String colors, int color1, int color2, int height, float radius, float background,
-        String label) {
+        String label, String numbers) {
         this.style = style;
         this.colors = colors;
         this.color1 = color1;
@@ -60,11 +65,17 @@ public final class BarStyle {
         this.radius = radius;
         this.background = background;
         this.label = label;
+        this.numbers = numbers;
     }
 
     /** Small example of another style in the same colours. */
     public BarStyle example(String style) {
-        return new BarStyle(style, colors, color1, color2, 9, radius, background, "hidden");
+        return new BarStyle(style, colors, color1, color2, 9, radius, background, "hidden", numbers);
+    }
+
+    /** @return whether the text of this kind of bar has numbers that can be written in different ways */
+    public static boolean hasNumbers(String kind) {
+        return WITH_NUMBERS.contains(kind);
     }
 
     public boolean hasLabel() {
@@ -148,7 +159,8 @@ public final class BarStyle {
                         9f,
                         "Roundness of the corners, negative for that of the style"),
                     c.getFloat(prefix + "background", Config.BARS, 0.55f, 0f, 1f, "Opacity of the empty part"),
-                    c.getString(prefix + "label", Config.BARS, "center", "Place of the text", LABELS)));
+                    c.getString(prefix + "label", Config.BARS, "center", "Place of the text", LABELS),
+                    c.getString(prefix + "numbers", Config.BARS, "comma", "How large numbers are written", NUMBERS)));
         }
     }
 }
