@@ -160,7 +160,11 @@ final class Target {
 
     /** @param title null for the name of the item */
     static Target exampleIcon(Block block, String title) {
-        return new Target(block, 0, new ItemStack(block), title, Rows.Kind.BLOCK, true);
+        return exampleIcon(block, new ItemStack(block), title);
+    }
+
+    static Target exampleIcon(Block block, ItemStack stack, String title) {
+        return new Target(block, 0, stack, title, Rows.Kind.BLOCK, true);
     }
 
     /** @param kind list that the rows of the tooltip are from */

@@ -7,6 +7,7 @@ import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 
 import gregtech.GTMod;
+import gregtech.api.enums.ItemList;
 import gregtech.api.enums.Materials;
 import gregtech.api.items.MetaGeneratedTool;
 import gregtech.common.items.IDMetaTool01;
@@ -24,6 +25,12 @@ public final class GregTechTools {
         IDMetaTool01.CROWBAR.ID };
 
     private GregTechTools() {}
+
+    /** The inventory renderer needs the registered machine id in the stack's damage value. */
+    public static ItemStack exampleMachine() {
+        ItemList assembler = ItemList.Machine_LV_Assembler;
+        return assembler.hasBeenSet() ? assembler.get(1L) : null;
+    }
 
     /** @return the wire cutter or wrench of the simplest sufficient material, or null if neither is for this block */
     public static ItemStack find(Block block, int meta) {

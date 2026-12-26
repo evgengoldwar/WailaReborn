@@ -16,8 +16,11 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 
+import cpw.mods.fml.common.Loader;
 import wailareborn.Config;
+import wailareborn.Errors;
 import wailareborn.client.element.FurnaceElement;
+import wailareborn.compat.GregTechTools;
 
 /** The real tooltip with an example instead of what the player looks at. Used by the settings. */
 public final class Preview {
@@ -43,6 +46,7 @@ public final class Preview {
     private List<Rows.Row> rows;
     private String rowsGroup, rowsTitle;
     private Block rowsBlock;
+    private ItemStack machine;
     private boolean lastSeen;
     private Rows.Kind kind = Rows.Kind.BLOCK;
 
@@ -111,9 +115,29 @@ public final class Preview {
         this.rows = rows;
         rowsGroup = mod;
         rowsTitle = Rows.modName(mod);
-        rowsBlock = kind == Rows.Kind.FLUID ? Blocks.water
-            : BLOCKS.computeIfAbsent(mod.equals(Rows.MACHINES) ? "gregtech" : mod, Preview::findBlock);
+        machine = null;
+        if (kind == Rows.Kind.BLOCK && (Rows.MACHINES.equals(mod) || "gregtech".equals(mod))) {
+            selectMachine();
+        } else {
+            rowsBlock = kind == Rows.Kind.FLUID ? Blocks.water : BLOCKS.computeIfAbsent(mod, Preview::findBlock);
+        }
         update();
+    }
+
+    /** A machine needs a tile in the world. In the editor use its inventory model, or a vanilla furnace. */
+    private void selectMachine() {
+        rowsBlock = Blocks.furnace;
+        if (!Loader.isModLoaded("gregtech")) return;
+        try {
+            ItemStack stack = GregTechTools.exampleMachine();
+            if (stack == null || stack.getItem() == null) return;
+            Block block = Block.getBlockFromItem(stack.getItem());
+            if (block == null || block == Blocks.air) return;
+            rowsBlock = block;
+            machine = stack;
+        } catch (Exception | LinkageError e) {
+            Errors.report("GregTech machine preview", e);
+        }
     }
 
     private static Block findBlock(String mod) {
@@ -158,8 +182,10 @@ public final class Preview {
                 target = Target.example(Blocks.wheat, 4, rowsTitle, kind);
             } else if (rowsGroup.equals(Rows.NETWORK) && controller() != null) {
                 target = Target.exampleIcon(controller(), rowsTitle);
+            } else if (machine != null) {
+                target = Target.exampleIcon(rowsBlock, machine, rowsTitle);
             } else {
-                target = Target.example(rowsBlock, 0, rowsTitle, kind);
+                target = Target.example(rowsBlock, rowsBlock == Blocks.furnace ? 3 : 0, rowsTitle, kind);
             }
             for (Rows.Row row : rows) Samples.add(row, target.tooltip);
             return target;

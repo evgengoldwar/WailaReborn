@@ -45,6 +45,7 @@ public final class ModelRenderer {
     private static final Set<Object> BROKEN = Collections.newSetFromMap(new WeakHashMap<>());
 
     private static final FloatBuffer AMBIENT = BufferUtils.createFloatBuffer(4);
+    private static final FloatBuffer GUI_TRANSFORM = BufferUtils.createFloatBuffer(16);
 
     /** Set while a model is drawn for its colours, which must not depend on the moment. */
     public static boolean still;
@@ -80,7 +81,10 @@ public final class ModelRenderer {
     private static boolean drawBlocks(IsolatedBlocks blocks, float x, float y, float size, float partial) {
         int minX = Integer.MAX_VALUE, minY = minX, minZ = minX;
         int maxX = Integer.MIN_VALUE, maxY = maxX, maxZ = maxX;
-        for (ChunkCoordinates c : blocks.parts.keySet()) {
+        boolean special = false;
+        for (Map.Entry<ChunkCoordinates, IsolatedBlocks.Part> entry : blocks.parts.entrySet()) {
+            ChunkCoordinates c = entry.getKey();
+            if (!special) special = hasRenderer(entry.getValue());
             minX = Math.min(minX, c.posX);
             minY = Math.min(minY, c.posY);
             minZ = Math.min(minZ, c.posZ);
@@ -98,12 +102,43 @@ public final class ModelRenderer {
         boolean spin = !still && Config.animations && "spin".equals(Config.blockRotation);
         float yaw = spin ? (Minecraft.getSystemTime() % 12000L) * 360f / 12000f : 45f;
 
-        Minecraft mc = Minecraft.getMinecraft();
-        setup(x, y, scale, PITCH);
-        GL11.glRotatef(yaw, 0, 1, 0);
+        position(x, y, scale);
+        if (special) {
+            // Storage Drawers disables normal correction when drawing items on the front of a drawer.
+            // Move the GUI scale into the projection so scaling the preview cannot dim their lighting.
+            GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, GUI_TRANSFORM);
+            GL11.glMatrixMode(GL11.GL_PROJECTION);
+            GL11.glPushMatrix();
+            GL11.glMultMatrix(GUI_TRANSFORM);
+            GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            GL11.glLoadIdentity();
+        }
+        try {
+            orient(PITCH);
+            GL11.glRotatef(yaw, 0, 1, 0);
+            boolean drawn = renderBlocks(blocks, centerX, centerY, centerZ);
+            if (special) drawn |= renderTiles(blocks, centerX, centerY, centerZ, partial);
+            return drawn;
+        } finally {
+            if (special) {
+                GL11.glMatrixMode(GL11.GL_PROJECTION);
+                GL11.glPopMatrix();
+                GL11.glMatrixMode(GL11.GL_MODELVIEW);
+            }
+        }
+    }
 
+    private static boolean hasRenderer(IsolatedBlocks.Part part) {
+        // The renderer of the beacon only draws the beam, which is 256 blocks high.
+        return part.tile != null && !part.tile.isInvalid()
+            && !(part.tile instanceof TileEntityBeacon)
+            && TileEntityRendererDispatcher.instance.hasSpecialRenderer(part.tile);
+    }
+
+    private static boolean renderBlocks(IsolatedBlocks blocks, double centerX, double centerY, double centerZ) {
         boolean drawn = false;
-        mc.getTextureManager()
+        Minecraft.getMinecraft()
+            .getTextureManager()
             .bindTexture(TextureMap.locationBlocksTexture);
         RenderHelper.disableStandardItemLighting();
         GL11.glShadeModel(GL11.GL_SMOOTH);
@@ -129,14 +164,16 @@ public final class ModelRenderer {
             t.draw();
             t.setTranslation(0, 0, 0);
         }
+        return drawn;
+    }
 
+    private static boolean renderTiles(IsolatedBlocks blocks, double centerX, double centerY, double centerZ,
+        float partial) {
+        boolean drawn = false;
         TileEntityRendererDispatcher dispatcher = TileEntityRendererDispatcher.instance;
         for (Map.Entry<ChunkCoordinates, IsolatedBlocks.Part> e : blocks.parts.entrySet()) {
             IsolatedBlocks.Part part = e.getValue();
-            // The renderer of the beacon only draws the beam, which is 256 blocks high.
-            if (part.tile == null || part.tile.isInvalid()
-                || part.tile instanceof TileEntityBeacon
-                || !dispatcher.hasSpecialRenderer(part.tile)) continue;
+            if (!hasRenderer(part)) continue;
             ChunkCoordinates c = e.getKey();
             lighting(PITCH);
             GL11.glDisable(GL11.GL_BLEND);
@@ -199,7 +236,8 @@ public final class ModelRenderer {
         renderingEntity = true;
         try {
             if (leashed != null) leashed.setLeashedToEntity(null, false);
-            setup(x, y, scale, 12f);
+            position(x, y, scale);
+            orient(12f);
             lighting(12f);
             GL11.glDisable(GL11.GL_BLEND);
             GL11.glColor4f(1, 1, 1, 1);
@@ -265,11 +303,16 @@ public final class ModelRenderer {
         GL11.glDisable(GL11.GL_SCISSOR_TEST);
     }
 
-    /** Moves to a space with y up and z towards the viewer. The matrix is popped by the guard. */
-    private static void setup(float x, float y, float scale, float pitch) {
+    /** The guard restores the previous model-view matrix even if a renderer throws. */
+    private static void position(float x, float y, float scale) {
         GL11.glPushMatrix();
         GL11.glTranslatef(x, y, 200);
-        GL11.glScalef(scale, -scale, scale);
+        GL11.glScalef(scale, scale, scale);
+    }
+
+    /** Moves to a space with y up and z towards the viewer. */
+    private static void orient(float pitch) {
+        GL11.glScalef(1, -1, 1);
         GL11.glRotatef(pitch, 1, 0, 0);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glDepthMask(true);
