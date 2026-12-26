@@ -18,7 +18,6 @@ import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockLiquid;
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.util.EnumChatFormatting;
 import net.minecraftforge.fluids.IFluidBlock;
@@ -49,7 +48,7 @@ public final class Rows {
 
     public enum Mode {
         SHOW,
-        /** Only while shift is held. */
+        /** Only while the details key is held. Keep this name for saved row settings. */
         SHIFT,
         HIDE
     }
@@ -100,7 +99,8 @@ public final class Rows {
      * them.
      */
     private static final String[] BLOCK_ROWS = { "fluids", "energy", "+aeNetwork", "+channels", "+aeEnergy", "+aeUsage",
-        "+cells", "+cellTypes", "+cellSlots", "+crafting", "+cpu", "+jobs", "problems", "recipe", "machine", "furnace",
+        "+cells", "+cellTypes", "+cellSlots", "+crafting", "+cpu", "+jobs", "+node", "+vis", "+aspects", "+mana",
+        "+manaState", "+altarTier", "+lifeEssence", "+altarProgress", "problems", "recipe", "machine", "furnace",
         "fuel", "growth", "+growthTime", "+growthProblem", "redstone", "spawner", "items", "slots", "brewing",
         "music" };
     private static final String[] MOB_ROWS = { "frame", "health", "armor", "profession", "horse", "owner", "baby",
@@ -113,14 +113,16 @@ public final class Rows {
     private static final double OTHER_RANK = 100000;
     private static final int RANK_STEP = 1000, SMALL_STEP = 10;
 
-    /** Only with shift until the player decides otherwise. */
+    /** Only with the details key until the player decides otherwise. */
     private static final Set<String> DETAILS = new HashSet<>(
-        Arrays.asList("density", "viscosity", "light", "aeUsage", "cellTypes", "cpu", "egg"));
+        Arrays.asList("density", "viscosity", "light", "aeUsage", "cellTypes", "cpu", "egg", "manaState"));
 
     /** Our own rows are in several sections, to make them easy to find. */
     public static final String MACHINES = OURS + ":machines", PLANTS = OURS + ":plants", ANIMALS = OURS + ":animals",
-        NETWORK = OURS + ":network";
-    private static final List<String> SECTIONS = Arrays.asList(OURS, MACHINES, PLANTS, ANIMALS, NETWORK);
+        NETWORK = OURS + ":network", THAUMCRAFT = OURS + ":thaumcraft", BOTANIA = OURS + ":botania",
+        BLOOD_MAGIC = OURS + ":bloodMagic";
+    private static final List<String> SECTIONS = Arrays
+        .asList(OURS, MACHINES, PLANTS, ANIMALS, NETWORK, THAUMCRAFT, BOTANIA, BLOOD_MAGIC);
 
     private static final Map<Kind, Map<String, Row>> ROWS = new EnumMap<>(Kind.class);
     private static final Map<Class<?>, String> OWNERS = new HashMap<>();
@@ -242,6 +244,17 @@ public final class Rows {
             case "food":
             case "egg":
                 return ANIMALS;
+            case "node":
+            case "vis":
+            case "aspects":
+                return THAUMCRAFT;
+            case "mana":
+            case "manaState":
+                return BOTANIA;
+            case "altarTier":
+            case "lifeEssence":
+            case "altarProgress":
+                return BLOOD_MAGIC;
             case "aeNetwork":
             case "channels":
             case "aeEnergy":
@@ -330,11 +343,11 @@ public final class Rows {
 
         List<Element> visible = new ArrayList<>(elements.size() + 1);
         int more = 0;
-        boolean shift = GuiScreen.isShiftKeyDown();
+        boolean details = DetailsKey.held();
         for (int i : order) {
             Row row = get(kind, ids.get(i));
             Mode mode = row == null ? Mode.SHOW : row.mode;
-            boolean shown = mode == Mode.SHOW || mode == Mode.SHIFT && shift;
+            boolean shown = mode == Mode.SHOW || mode == Mode.SHIFT && details;
             if (row != null && row == highlighted) {
                 visible.add(new HighlightElement(elements.get(i), !shown));
             } else if (shown) {
@@ -344,7 +357,7 @@ public final class Rows {
             }
         }
         if (more > 0) {
-            String hint = I18n.format("wailareborn.rows.more", more);
+            String hint = I18n.format("wailareborn.rows.more", DetailsKey.label(), more);
             visible.add(new TextElement(EnumChatFormatting.DARK_GRAY + hint, null, 0));
         }
         return visible;
@@ -432,7 +445,11 @@ public final class Rows {
             } else {
                 rank = Math.floor(rank / RANK_STEP) * RANK_STEP + RANK_STEP;
             }
-            if (sectionOf(id).equals(NETWORK) && !Loader.isModLoaded("appliedenergistics2")) continue;
+            String section = sectionOf(id);
+            if (section.equals(NETWORK) && !Loader.isModLoaded("appliedenergistics2")) continue;
+            if (section.equals(THAUMCRAFT) && !Loader.isModLoaded("Thaumcraft")) continue;
+            if (section.equals(BOTANIA) && !Loader.isModLoaded("Botania")) continue;
+            if (section.equals(BLOOD_MAGIC) && !Loader.isModLoaded("AWWayofTime")) continue;
             rows.put(id, ours(kind, id, DETAILS.contains(id) ? Mode.SHIFT : Mode.SHOW, rank));
         }
         // Belongs to the end, like in the tooltips of items.

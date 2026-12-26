@@ -10,6 +10,7 @@ import net.minecraftforge.common.config.Property;
 import wailareborn.BarStyle;
 import wailareborn.Config;
 import wailareborn.client.Animation;
+import wailareborn.client.DetailsKey;
 import wailareborn.client.element.BarElement;
 import wailareborn.client.render.Draw;
 
@@ -35,7 +36,9 @@ abstract class SettingRow {
 
     /** Text shown while the mouse is over the row, or null. */
     String description() {
-        return I18n.format("wailareborn.config." + textKey() + ".tooltip");
+        String key = "wailareborn.config." + textKey() + ".tooltip";
+        if ("rows".equals(name) || "itemRows".equals(name)) return I18n.format(key, DetailsKey.label());
+        return I18n.format(key);
     }
 
     /** Coordinates of the mouse are relative to the row. */

@@ -11,6 +11,8 @@ import wailareborn.server.ServerHandler;
 /** Asks for the data of a tile entity or an entity. */
 public class RequestMessage implements IMessage {
 
+    /** Missing on the wire when either side uses the original 13-byte request. */
+    private Integer dimension;
     public boolean isEntity;
     /** Entity id, or the x coordinate. */
     public int x;
@@ -33,9 +35,20 @@ public class RequestMessage implements IMessage {
         return new RequestMessage(true, id, 0, 0);
     }
 
+    public RequestMessage inDimension(int id) {
+        if (RemoteData.dimensions) dimension = id;
+        return this;
+    }
+
+    public boolean matchesDimension(int id) {
+        return dimension == null || dimension == id;
+    }
+
     @Override
     public void fromBytes(ByteBuf buf) {
-        isEntity = buf.readBoolean();
+        int flags = buf.readUnsignedByte();
+        isEntity = (flags & 1) != 0;
+        dimension = (flags & 2) != 0 ? buf.readInt() : null;
         x = buf.readInt();
         y = buf.readInt();
         z = buf.readInt();
@@ -43,7 +56,8 @@ public class RequestMessage implements IMessage {
 
     @Override
     public void toBytes(ByteBuf buf) {
-        buf.writeBoolean(isEntity);
+        buf.writeByte((isEntity ? 1 : 0) | (dimension == null ? 0 : 2));
+        if (dimension != null) buf.writeInt(dimension);
         buf.writeInt(x);
         buf.writeInt(y);
         buf.writeInt(z);
@@ -53,12 +67,13 @@ public class RequestMessage implements IMessage {
     public boolean equals(Object o) {
         if (!(o instanceof RequestMessage)) return false;
         RequestMessage r = (RequestMessage) o;
-        return isEntity == r.isEntity && x == r.x && y == r.y && z == r.z;
+        return isEntity == r.isEntity && x == r.x && y == r.y && z == r.z && Objects.equals(dimension, r.dimension);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(isEntity, x, y, z);
+        int hash = 31 * (31 * x + y) + z;
+        return 31 * (31 * hash + Objects.hashCode(dimension)) + (isEntity ? 1 : 0);
     }
 
     public static class Handler implements IMessageHandler<RequestMessage, IMessage> {

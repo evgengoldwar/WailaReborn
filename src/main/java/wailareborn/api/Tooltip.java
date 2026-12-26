@@ -30,7 +30,7 @@ public final class Tooltip {
     }
 
     /**
-     * Names what is added from now on. Players can hide each named row or move it behind the shift key.
+     * Names what is added from now on. Players can hide each named row or move it behind the details key.
      *
      * @param id has to stay the same between updates of a mod, since the settings are saved with it
      */
@@ -73,7 +73,7 @@ public final class Tooltip {
         return stacks.isEmpty() ? this : add(new ItemsElement(stacks));
     }
 
-    /** What to draw now. Depends on the settings and on whether shift is held. */
+    /** What to draw now. Depends on the settings and on whether the details key is held. */
     public List<Element> getElements() {
         return Rows.visible(kind, elements, ids);
     }

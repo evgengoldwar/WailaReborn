@@ -12,6 +12,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
+import cpw.mods.fml.common.Loader;
 import wailareborn.Config;
 import wailareborn.client.Preview;
 import wailareborn.client.render.Draw;
@@ -115,6 +116,9 @@ public class ConfigScreen extends GuiScreen {
         rows.add(new SettingRow.Toggle(server, "sendEffects"));
         rows.add(new SettingRow.Toggle(server, "sendAnimals"));
         rows.add(new SettingRow.Toggle(server, "sendNetworks"));
+        if (Loader.isModLoaded("Thaumcraft")) rows.add(new SettingRow.Toggle(server, "sendThaumcraft"));
+        if (Loader.isModLoaded("Botania")) rows.add(new SettingRow.Toggle(server, "sendBotania"));
+        if (Loader.isModLoaded("AWWayofTime")) rows.add(new SettingRow.Toggle(server, "sendBloodMagic"));
     }
 
     @Override

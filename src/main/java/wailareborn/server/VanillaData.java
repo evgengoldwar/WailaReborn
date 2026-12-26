@@ -1,11 +1,9 @@
 package wailareborn.server;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockChest;
 import net.minecraft.block.BlockJukebox;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityLivingBase;
@@ -47,74 +45,90 @@ public final class VanillaData {
             tag.setInteger("cook", furnace.furnaceCookTime);
             tag.setInteger("burn", furnace.furnaceBurnTime);
             tag.setInteger("fuel", furnace.currentItemBurnTime);
+            if (!Config.sendInventories) tag.setBoolean("itemsHidden", true);
             for (int slot = 0; Config.sendInventories && slot < 3; slot++) {
                 ItemStack stack = furnace.getStackInSlot(slot);
-                if (stack != null) tag.setTag("slot" + slot, stack.writeToNBT(new NBTTagCompound()));
+                if (stack != null) tag.setTag("slot" + slot, ItemPreview.of(stack));
             }
             data.setTag("furnace", tag);
         } else if (tile instanceof TileEntityBrewingStand) {
             data.setInteger("brewing", ((TileEntityBrewingStand) tile).getBrewTime());
         } else if (tile instanceof TileEntityNote) {
             data.setInteger("note", ((TileEntityNote) tile).note);
-        } else if (tile instanceof BlockJukebox.TileEntityJukebox) {
+        } else if (Config.sendInventories && tile instanceof BlockJukebox.TileEntityJukebox) {
             ItemStack record = ((BlockJukebox.TileEntityJukebox) tile).func_145856_a();
-            if (record != null) data.setTag("record", record.writeToNBT(new NBTTagCompound()));
+            if (record != null) data.setTag("record", ItemPreview.of(record));
         }
-        // Drives already sent their cells, without everything that is stored in them.
-        boolean cells = data.getCompoundTag("ae2")
-            .hasKey("cells");
-        if (Config.sendInventories && !cells && tile instanceof IInventory && !(tile instanceof TileEntityFurnace)) {
-            writeInventory(resolveChest(tile), data);
+        // Machines already sent the ordered input and output slots. Do not send a second, merged copy.
+        if (Config.sendInventories && tile instanceof IInventory
+            && !(tile instanceof TileEntityFurnace)
+            && !data.getCompoundTag("gregtech")
+                .hasKey("inputs")) {
+            IInventory inventory = TileAccess.inventory(tile, player);
+            if (inventory != null) writeInventory(inventory, data);
         }
         if (tile instanceof IFluidHandler) {
             writeTanks((IFluidHandler) tile, data);
         }
     }
 
-    /** Both halves of a double chest. Only the given half if something keeps the chest from opening. */
-    private static IInventory resolveChest(TileEntity tile) {
-        Block block = tile.getBlockType();
-        if (block instanceof BlockChest) {
-            IInventory whole = ((BlockChest) block)
-                .func_149951_m(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord);
-            if (whole != null) return whole;
+    /** Preserve first-slot order and compare the complete server stack before reducing its tag for display. */
+    private static final class Group {
+
+        final ItemStack stack;
+        int total;
+
+        Group(ItemStack stack) {
+            this.stack = stack;
+            this.total = stack.stackSize;
         }
-        return (IInventory) tile;
+
+        @Override
+        public int hashCode() {
+            int hash = 31 * System.identityHashCode(stack.getItem()) + stack.getItemDamage();
+            return 31 * hash + (stack.getTagCompound() == null ? 0
+                : stack.getTagCompound()
+                    .hashCode());
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (!(obj instanceof Group)) return false;
+            ItemStack other = ((Group) obj).stack;
+            return stack.isItemEqual(other) && ItemStack.areItemStackTagsEqual(stack, other);
+        }
     }
 
     private static void writeInventory(IInventory inventory, NBTTagCompound data) {
-        List<ItemStack> merged = new ArrayList<>();
-        List<Integer> counts = new ArrayList<>();
+        Map<Group, Group> merged = new LinkedHashMap<>();
         int size = inventory.getSizeInventory();
         int used = 0, more = 0;
         for (int slot = 0; slot < size; slot++) {
             ItemStack stack = inventory.getStackInSlot(slot);
             if (stack == null || stack.getItem() == null || stack.stackSize <= 0) continue;
             used++;
-            int same = -1;
-            for (int i = 0; i < merged.size() && same < 0; i++) {
-                if (merged.get(i)
-                    .isItemEqual(stack) && ItemStack.areItemStackTagsEqual(merged.get(i), stack)) same = i;
-            }
-            if (same >= 0) {
+            Group key = new Group(stack);
+            Group same = merged.get(key);
+            if (same != null) {
                 // Debug buses have more than two billion of each item.
-                counts.set(same, (int) Math.min(Integer.MAX_VALUE, (long) counts.get(same) + stack.stackSize));
+                same.total = (int) Math.min(Integer.MAX_VALUE, (long) same.total + stack.stackSize);
             } else if (merged.size() < MAX_ITEMS) {
-                merged.add(stack);
-                counts.add(stack.stackSize);
+                merged.put(key, key);
             } else {
                 more++;
             }
         }
         NBTTagList items = new NBTTagList();
-        for (int i = 0; i < merged.size(); i++) {
-            NBTTagCompound tag = merged.get(i)
-                .writeToNBT(new NBTTagCompound());
+        boolean hasTags = false;
+        for (Group group : merged.values()) {
+            NBTTagCompound tag = ItemPreview.of(group.stack);
+            hasTags |= tag.hasKey("tag");
             // The vanilla count is a byte, which is too small for the sum of several stacks.
-            tag.setInteger("total", counts.get(i));
+            tag.setInteger("total", group.total);
             items.appendTag(tag);
         }
-        while (items.tagCount() > 1 && size(items) > MAX_ITEM_BYTES) {
+        // Even 108 plain stacks fit comfortably. Only run an extra compression pass for custom tags.
+        while (hasTags && items.tagCount() > 1 && size(items) > MAX_ITEM_BYTES) {
             for (int i = items.tagCount() / 2; i > 0; i--) {
                 items.removeTag(items.tagCount() - 1);
                 more++;

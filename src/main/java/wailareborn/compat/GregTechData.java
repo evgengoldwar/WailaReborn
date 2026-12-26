@@ -1,6 +1,7 @@
 package wailareborn.compat;
 
 import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
@@ -9,17 +10,36 @@ import net.minecraft.tileentity.TileEntity;
 import gregtech.api.interfaces.IConfigurationCircuitSupport;
 import gregtech.api.interfaces.metatileentity.IMetaTileEntity;
 import gregtech.api.interfaces.tileentity.IGregTechTileEntity;
+import gregtech.api.metatileentity.BaseMetaTileEntity;
 import gregtech.api.metatileentity.implementations.MTEBasicBatteryBuffer;
 import gregtech.api.metatileentity.implementations.MTEBasicMachine;
 import gregtech.api.metatileentity.implementations.MTEMultiBlockBase;
 import gregtech.common.tileentities.machines.multi.MTEBrickedBlastFurnace;
 import wailareborn.Config;
 import wailareborn.api.ITileDataProvider;
+import wailareborn.server.ItemPreview;
 
 /** Server side: energy and recipe progress of GregTech machines. Only loaded together with GregTech. */
 public class GregTechData implements ITileDataProvider {
 
     public static final String TAG = "gregtech";
+
+    public static boolean canUseInventory(TileEntity tile, EntityPlayerMP player) {
+        if (tile instanceof BaseMetaTileEntity) {
+            BaseMetaTileEntity base = (BaseMetaTileEntity) tile;
+            if (base.privateAccess() && !player.getUniqueID()
+                .equals(base.getOwnerUuid())) return false;
+            // GT's isUseableByPlayer assigns ownership to the first person who checks an unowned machine.
+            // Looking at the machine must not claim it. Use the same non-mutating checks in that case.
+            if ("Player".equals(base.getOwnerName())) {
+                IMetaTileEntity machine = base.getMetaTileEntity();
+                return machine != null && base.getTimer() > 1
+                    && player.getDistanceSq(tile.xCoord + 0.5, tile.yCoord + 0.5, tile.zCoord + 0.5) < 64
+                    && machine.isAccessAllowed(player);
+            }
+        }
+        return ((IInventory) tile).isUseableByPlayer(player);
+    }
 
     @Override
     public void write(TileEntity tile, EntityPlayerMP player, NBTTagCompound data) {
@@ -78,15 +98,16 @@ public class GregTechData implements ITileDataProvider {
 
     private static void single(NBTTagCompound tag, String key, ItemStack stack) {
         if (stack == null || stack.getItem() == null || stack.stackSize <= 0) return;
-        tag.setTag(key, stack.writeToNBT(new NBTTagCompound()));
+        tag.setTag(key, ItemPreview.of(stack));
     }
 
     private static NBTTagList slots(IMetaTileEntity machine, int first, int count) {
         NBTTagList list = new NBTTagList();
         for (int i = 0; i < count; i++) {
             ItemStack stack = machine.getStackInSlot(first + i);
-            NBTTagCompound slot = new NBTTagCompound();
-            if (stack != null && stack.getItem() != null && stack.stackSize > 0) stack.writeToNBT(slot);
+            NBTTagCompound slot = stack != null && stack.getItem() != null && stack.stackSize > 0
+                ? ItemPreview.of(stack)
+                : new NBTTagCompound();
             list.appendTag(slot);
         }
         return list;
@@ -109,7 +130,7 @@ public class GregTechData implements ITileDataProvider {
         if (circuit == null || circuit.getItem() == null) return;
         circuit = circuit.copy();
         circuit.stackSize = 1;
-        tag.setTag("circuit", circuit.writeToNBT(new NBTTagCompound()));
+        tag.setTag("circuit", ItemPreview.of(circuit));
     }
 
     private static void progress(NBTTagCompound tag, int progress, int max) {

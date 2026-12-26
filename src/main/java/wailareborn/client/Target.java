@@ -1,5 +1,8 @@
 package wailareborn.client;
 
+import java.util.IdentityHashMap;
+import java.util.Map;
+
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockCrops;
 import net.minecraft.block.BlockStem;
@@ -46,6 +49,10 @@ import wailareborn.network.RequestMessage;
 /** Everything the overlay shows about one block or entity. Immutable, rebuilt every tick. */
 final class Target {
 
+    // Registry ownership is static. Names, picked stacks, models and harvestability can change each tick.
+    private static final Map<Block, String> BLOCK_MODS = new IdentityHashMap<>();
+    private static final Map<Class<?>, String> ENTITY_MODS = new IdentityHashMap<>();
+
     /** Equal for as long as the player looks at the same thing. */
     final String key;
     /** Equal for targets that look the same, such as two neighbouring blocks of dirt. */
@@ -79,9 +86,11 @@ final class Target {
         key = x + "," + y + "," + z + "," + Block.getIdFromBlock(block);
         title = blockName(block, stack);
         look = Block.getIdFromBlock(block) + "," + title;
-        modName = blockMod(block);
+        modName = BLOCK_MODS.computeIfAbsent(block, Target::blockMod);
         accent = blockAccent(block, meta, stack);
-        request = tile == null ? null : RequestMessage.tile(x, y, z);
+        request = tile == null ? null
+            : RequestMessage.tile(x, y, z)
+                .inDimension(player.dimension);
 
         boolean fluid = isFluid(block);
         tool = fluid || !Config.showHarvest ? null : HarvestTool.find(block, meta);
@@ -107,6 +116,7 @@ final class Target {
                 Errors.report(provider.getClass() + " for " + block.getUnlocalizedName(), e);
             }
         }
+        showPartialData(context.serverData);
         if (Minecraft.getMinecraft().gameSettings.advancedItemTooltips) {
             tooltip.row("registry")
                 .text(EnumChatFormatting.DARK_GRAY + Block.blockRegistry.getNameForObject(block) + ":" + meta);
@@ -137,7 +147,7 @@ final class Target {
         this.title = title == null ? blockName(block, stack) : title;
         key = "example" + Block.getIdFromBlock(block) + this.title;
         look = key;
-        modName = blockMod(block);
+        modName = BLOCK_MODS.computeIfAbsent(block, Target::blockMod);
         accent = blockAccent(block, meta, stack);
         request = null;
         tool = isFluid(block) || !Config.showHarvest ? null : HarvestTool.find(block, meta);
@@ -179,17 +189,27 @@ final class Target {
         look = entity.getClass()
             .getName() + ","
             + title;
-        modName = entityMod(entity);
+        modName = ENTITY_MODS.computeIfAbsent(entity.getClass(), Target::entityMod);
         accent = entityAccent(entity);
-        request = example == null ? RequestMessage.entity(entity.getEntityId()) : null;
+        request = example == null ? RequestMessage.entity(entity.getEntityId())
+            .inDimension(entity.dimension) : null;
         if (example != null) return;
+        NBTTagCompound data = RemoteData.get(request);
         for (IEntityProvider provider : WailaRebornApi.ENTITY_PROVIDERS) {
             try {
                 name(provider);
-                provider.append(entity, RemoteData.get(request), tooltip);
+                provider.append(entity, data, tooltip);
             } catch (Exception | LinkageError e) {
                 Errors.report(provider.getClass() + " for " + entity.getClass(), e);
             }
+        }
+        showPartialData(data);
+    }
+
+    private void showPartialData(NBTTagCompound data) {
+        if (data.getBoolean("wailaRebornPartial")) {
+            tooltip.row("partialData")
+                .text(EnumChatFormatting.GRAY + I18n.format("wailareborn.partialData"));
         }
     }
 
@@ -296,9 +316,9 @@ final class Target {
         return name;
     }
 
-    private static String entityMod(Entity entity) {
+    private static String entityMod(Class<?> type) {
         EntityRegistry.EntityRegistration registration = EntityRegistry.instance()
-            .lookupModSpawn(entity.getClass(), false);
+            .lookupModSpawn(type.asSubclass(Entity.class), false);
         return registration == null ? "Minecraft"
             : registration.getContainer()
                 .getName();

@@ -16,6 +16,11 @@ public class HighlightElement extends Element {
     }
 
     @Override
+    public void fitWidth(int availableWidth) {
+        row.fitWidth(availableWidth);
+    }
+
+    @Override
     public int getWidth() {
         return row.getWidth();
     }

@@ -61,6 +61,9 @@ public class Config {
     public static boolean sendEffects = true;
     public static boolean sendAnimals = true;
     public static boolean sendNetworks = true;
+    public static boolean sendThaumcraft = true;
+    public static boolean sendBotania = true;
+    public static boolean sendBloodMagic = true;
 
     public static void synchronizeConfiguration(File configFile) {
         configuration = new Configuration(configFile);
@@ -182,7 +185,7 @@ public class Config {
         backgroundOpacity = c.getFloat("backgroundOpacity", CLIENT, 1f, 0f, 1f, "Opacity of the background");
         separator = c.getBoolean("separator", CLIENT, true, "Show a line below the name");
         modelFrame = c.getBoolean("modelFrame", CLIENT, true, "Show a border around the 3D model");
-        itemRows = c.getInt("itemRows", CLIENT, 2, 1, 6, "Rows of items to show without shift");
+        itemRows = c.getInt("itemRows", CLIENT, 2, 1, 6, "Rows of items to show without the details key");
         showModel = c.getBoolean("showModel", CLIENT, true, "Show the 3D model");
         modelSize = c.getInt("modelSize", CLIENT, 40, 24, 96, "Size of the 3D model");
         blockRotation = c.getString("blockRotation", CLIENT, "spin", "Movement of block models", ROTATIONS);
@@ -214,6 +217,9 @@ public class Config {
             SERVER,
             true,
             "Let players see channels, energy, cells and crafting of ME networks");
+        sendThaumcraft = c.getBoolean("sendThaumcraft", SERVER, true, "Show discovered aspects with revealing gear");
+        sendBotania = c.getBoolean("sendBotania", SERVER, true, "Show Botania mana and device state");
+        sendBloodMagic = c.getBoolean("sendBloodMagic", SERVER, true, "Show Blood Magic altar information");
 
         for (String category : new String[] { CLIENT, SERVER }) {
             c.setCategoryLanguageKey(category, "wailareborn.config." + category);

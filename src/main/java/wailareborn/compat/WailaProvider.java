@@ -221,6 +221,9 @@ public class WailaProvider implements IBlockProvider, IEntityProvider {
             if (digits.contains(Integer.toString(fluid.amount))) return true;
         }
 
+        NBTTagCompound altar = serverData.getCompoundTag("bloodMagic");
+        if (altar.hasKey("tier") && "lang:tooltip.waila.tier".equals(line.id)) return true;
+        if (altar.hasKey("maxProgress") && "lang:tooltip.waila.altarProgress".equals(line.id)) return true;
         NBTTagCompound network = serverData.getCompoundTag("ae2");
         if (network.hasKey("channels") && AE_CHANNELS.contains(line.id)) return true;
         if (network.getCompoundTag("cpu")

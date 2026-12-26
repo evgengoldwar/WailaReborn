@@ -121,6 +121,7 @@ public final class WailaData {
     private static void add(NBTTagCompound tag, NBTTagCompound data, Class<?> source) {
         try {
             if (CompressedStreamTools.compress(tag).length <= MAX_BYTES) data.setTag(TAG, tag);
+            else data.setBoolean("wailaRebornPartial", true);
         } catch (IOException e) {
             Errors.report("Waila data of " + source, e);
         }

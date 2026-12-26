@@ -20,8 +20,10 @@ import wailareborn.client.element.MachineElement;
 import wailareborn.client.element.ToolsElement;
 import wailareborn.client.provider.AnimalProvider;
 import wailareborn.client.provider.FluidBlockProvider;
+import wailareborn.client.provider.ManaProvider;
 import wailareborn.client.provider.NetworkProvider;
 import wailareborn.client.provider.PlantProvider;
+import wailareborn.client.provider.ThaumcraftProvider;
 
 /** Examples of rows for the preview in the settings. */
 final class Samples {
@@ -83,6 +85,30 @@ final class Samples {
                 break;
             case "growthProblem":
                 PlantProvider.problem("dry", 0xFFB347, tooltip);
+                break;
+            case "node":
+                ThaumcraftProvider.node("PURE", "BRIGHT", tooltip);
+                break;
+            case "vis":
+                ThaumcraftProvider.aspect("Aer", 0xFFFF7E, 27, 40, tooltip);
+                break;
+            case "aspects":
+                ThaumcraftProvider.aspect("Aqua", 0x3CD4FC, 32, 0, tooltip);
+                break;
+            case "mana":
+                ManaProvider.mana(750000, 1000000, tooltip);
+                break;
+            case "manaState":
+                ManaProvider.manaMode(true, tooltip);
+                break;
+            case "altarTier":
+                ManaProvider.altarTier(3, tooltip);
+                break;
+            case "lifeEssence":
+                ManaProvider.lifeEssence(6400, 10000, tooltip);
+                break;
+            case "altarProgress":
+                ManaProvider.altarProgress(1300, 2000, tooltip);
                 break;
             case "aeNetwork":
                 NetworkProvider.devices(42, 3, tooltip);

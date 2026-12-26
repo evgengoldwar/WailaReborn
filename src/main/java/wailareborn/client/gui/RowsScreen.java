@@ -18,6 +18,7 @@ import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 import org.lwjgl.opengl.GL11;
 
+import wailareborn.client.DetailsKey;
 import wailareborn.client.Preview;
 import wailareborn.client.RowScanner;
 import wailareborn.client.Rows;
@@ -28,7 +29,7 @@ import wailareborn.client.render.ModelRenderer;
 
 /**
  * List of every row that a tooltip can have, with its own list for blocks, mobs and
- * fluids. Each can be shown, hidden, moved behind shift or dragged to another place.
+ * fluids. Each can be shown, hidden, moved behind the details key or dragged to another place.
  */
 public class RowsScreen extends GuiScreen {
 
@@ -105,7 +106,6 @@ public class RowsScreen extends GuiScreen {
         search.setText(text);
         search.setFocused(true);
         Keyboard.enableRepeatEvents(true);
-        preview.fixAt((panelWidth + width) / 2f, height * 0.45f);
         painting = null;
         moving = null;
         refresh();
@@ -271,12 +271,25 @@ public class RowsScreen extends GuiScreen {
             preview(hovered);
         }
         Rows.highlight(hovered == null ? null : hovered.row);
+        String text = message == null ? I18n.format("wailareborn.rows.hint", DetailsKey.label()) : message;
+        int hintWidth = Math.max(32, width - panelWidth - 12);
+        List<String> hint = fontRendererObj.listFormattedStringToWidth(text, hintWidth);
+        int bottom = mc.theWorld == null ? height - 4 : height - 52;
+        if (message == null && hint.size() * 10 > bottom / 2) {
+            String compact = I18n.format("wailareborn.rows.hint.short", DetailsKey.label());
+            hint = fontRendererObj.listFormattedStringToWidth(compact, hintWidth);
+        }
+        int hintTop = bottom - hint.size() * 10;
+        preview.fixAt((panelWidth + width) / 2f, hintTop / 2f);
         preview.draw(resolution, partialTicks);
 
         GL11.glDisable(GL11.GL_DEPTH_TEST);
         GL11.glDisable(GL11.GL_LIGHTING);
         panel(mouseX, mouseY, hovered);
-        hint();
+        for (String line : hint) {
+            drawCenteredString(fontRendererObj, line, (panelWidth + width) / 2, hintTop, 0xC0FFFFFF);
+            hintTop += 10;
+        }
         if (hovered != null && moving == null) description(hovered, mouseX, mouseY);
         GL11.glEnable(GL11.GL_DEPTH_TEST);
         GL11.glColor4f(1, 1, 1, 1);
@@ -392,7 +405,7 @@ public class RowsScreen extends GuiScreen {
         }
     }
 
-    /** Check mark, arrow of the shift key and cross. */
+    /** Check mark, arrow for details and cross. */
     private static void icon(Mode mode, float x, float y, int color) {
         switch (mode) {
             case SHOW:
@@ -410,20 +423,6 @@ public class RowsScreen extends GuiScreen {
         }
     }
 
-    private void hint() {
-        String text = message == null ? I18n.format("wailareborn.rows.hint") : message;
-        List<?> parts = fontRendererObj.listFormattedStringToWidth(text, width - panelWidth - 12);
-        int bottom = mc.theWorld == null ? height - 4 : height - 52;
-        for (int i = 0; i < parts.size(); i++) {
-            drawCenteredString(
-                fontRendererObj,
-                (String) parts.get(i),
-                (panelWidth + width) / 2,
-                bottom - (parts.size() - i) * 10,
-                0xC0FFFFFF);
-        }
-    }
-
     private void description(Line line, int mouseX, int mouseY) {
         Mode part = partAt(mouseX);
         List<String> text = new ArrayList<>();
@@ -431,7 +430,8 @@ public class RowsScreen extends GuiScreen {
             text.add(
                 I18n.format(
                     "wailareborn.rows.mode." + part.name()
-                        .toLowerCase(Locale.ROOT)));
+                        .toLowerCase(Locale.ROOT),
+                    DetailsKey.label()));
         } else if (line.row != null && fontRendererObj.getStringWidth(line.row.label()) > switchLeft() - PADDING - 16) {
             text.add(line.row.label());
         }

@@ -1,5 +1,6 @@
 package wailareborn.compat;
 
+import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -12,6 +13,7 @@ import net.minecraft.tileentity.TileEntity;
 import net.minecraftforge.common.util.ForgeDirection;
 
 import appeng.api.AEApi;
+import appeng.api.config.SecurityPermissions;
 import appeng.api.implementations.tiles.IChestOrDrive;
 import appeng.api.networking.GridFlags;
 import appeng.api.networking.IGrid;
@@ -23,6 +25,7 @@ import appeng.api.networking.energy.IAEPowerStorage;
 import appeng.api.networking.energy.IEnergyGrid;
 import appeng.api.networking.pathing.ControllerState;
 import appeng.api.networking.pathing.IPathingGrid;
+import appeng.api.networking.security.ISecurityGrid;
 import appeng.api.parts.IPart;
 import appeng.api.parts.IPartHost;
 import appeng.api.storage.ICellInventory;
@@ -35,10 +38,12 @@ import appeng.api.storage.data.IAEItemStack;
 import appeng.api.storage.data.IAEStack;
 import appeng.api.storage.data.IAEStackType;
 import appeng.parts.networking.IUsedChannelProvider;
+import appeng.tile.AEBaseTile;
 import appeng.tile.crafting.TileCraftingTile;
 import appeng.tile.networking.TileController;
 import wailareborn.Config;
 import wailareborn.api.ITileDataProvider;
+import wailareborn.server.ItemPreview;
 
 /**
  * Server side: channels, cells, energy and crafting of ME networks. Only loaded together with Applied Energistics.
@@ -54,30 +59,61 @@ public class AppliedEnergisticsData implements ITileDataProvider {
     private static final class Known {
 
         long time;
+        WeakReference<IGrid> grid;
         NBTTagCompound tag;
     }
 
     /** Only used by the server thread. */
     private final Map<TileEntity, Known> known = new WeakHashMap<>();
 
+    /** Checked before all providers, including the generic inventory and Waila fallbacks. Never cache permission. */
+    public static boolean canInspect(TileEntity tile, EntityPlayerMP player) {
+        if (!(tile instanceof IGridHost)) return true;
+        IGridNode node = ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN);
+        // Even ordinary GregTech machines implement IGridHost. Most have no ME node at all.
+        if (node == null)
+            return !(tile instanceof AEBaseTile || tile instanceof IChestOrDrive || tile instanceof IPartHost);
+        if (!Config.sendNetworks) return false;
+        IGrid grid = node.getGrid();
+        if (grid == null) return false;
+        ISecurityGrid security = grid.getCache(ISecurityGrid.class);
+        return security != null && security.hasPermission(player, SecurityPermissions.EXTRACT);
+    }
+
+    public static boolean isCable(TileEntity tile) {
+        return tile instanceof IPartHost && tile instanceof IGridHost;
+    }
+
+    public static boolean isDrive(TileEntity tile) {
+        return tile instanceof IChestOrDrive;
+    }
+
     @Override
     public void write(TileEntity tile, EntityPlayerMP player, NBTTagCompound data) {
-        if (!Config.sendNetworks || !(tile instanceof IGridHost)) return;
+        if (!Config.sendNetworks || !(tile instanceof IGridHost)
+            || !(tile instanceof IChestOrDrive || tile instanceof TileCraftingTile
+                || tile instanceof TileController
+                || tile instanceof IAEPowerStorage))
+            return;
+        if (tile instanceof IChestOrDrive && !Config.sendInventories) return;
+        IGridNode node = ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN);
+        IGrid grid = node == null ? null : node.getGrid();
+        if (grid == null) return;
         long now = tile.getWorldObj()
             .getTotalWorldTime();
         Known last = known.computeIfAbsent(tile, key -> new Known());
-        if (last.tag == null || now < last.time || now - last.time >= MAX_AGE) {
+        if (last.tag == null || last.grid.get() != grid || now < last.time || now - last.time >= MAX_AGE) {
+            NBTTagCompound tag = new NBTTagCompound();
+            write(tile, grid, tag);
             last.time = now;
-            last.tag = new NBTTagCompound();
-            write(tile, last.tag);
+            last.grid = new WeakReference<>(grid);
+            last.tag = tag;
         }
-        if (!last.tag.hasNoTags()) data.setTag(TAG, last.tag);
+        if (!last.tag.hasNoTags()) data.setTag(TAG, last.tag.copy());
     }
 
-    private static void write(TileEntity tile, NBTTagCompound tag) {
-        if (tile instanceof IPartHost) {
-            channels((IPartHost) tile, tag);
-        } else if (tile instanceof IChestOrDrive) {
+    private static void write(TileEntity tile, IGrid grid, NBTTagCompound tag) {
+        if (tile instanceof IChestOrDrive) {
             if (Config.sendInventories && tile instanceof IInventory) cells((IInventory) tile, tag);
         } else if (tile instanceof TileCraftingTile) {
             Object cluster = ((TileCraftingTile) tile).getCluster();
@@ -88,9 +124,6 @@ public class AppliedEnergisticsData implements ITileDataProvider {
             }
         } else if (tile instanceof TileController
             || tile instanceof IAEPowerStorage && ((IAEPowerStorage) tile).isAEPublicPowerStorage()) {
-                IGridNode node = ((IGridHost) tile).getGridNode(ForgeDirection.UNKNOWN);
-                IGrid grid = node == null ? null : node.getGrid();
-                if (grid == null) return;
                 energy(grid, tag);
                 if (tile instanceof TileController) {
                     devices(grid, tag);
@@ -100,11 +133,13 @@ public class AppliedEnergisticsData implements ITileDataProvider {
     }
 
     /** Channels of the cable in the middle of the block. Only smart and dense cables count them. */
-    private static void channels(IPartHost host, NBTTagCompound tag) {
-        IPart cable = host.getPart(ForgeDirection.UNKNOWN);
+    public static void writeChannels(TileEntity tile, NBTTagCompound data) {
+        IPart cable = ((IPartHost) tile).getPart(ForgeDirection.UNKNOWN);
         if (!(cable instanceof IUsedChannelProvider)) return;
+        NBTTagCompound tag = new NBTTagCompound();
         tag.setInteger("channels", ((IUsedChannelProvider) cable).getUsedChannelsInfo());
         tag.setInteger("maxChannels", ((IUsedChannelProvider) cable).getMaxChannelsInfo());
+        data.setTag(TAG, tag);
     }
 
     private static void cells(IInventory inventory, NBTTagCompound tag) {
@@ -229,7 +264,7 @@ public class AppliedEnergisticsData implements ITileDataProvider {
                 .copy();
             // The real amount may be too big for a stack.
             stack.stackSize = 1;
-            tag.setTag("item", stack.writeToNBT(new NBTTagCompound()));
+            tag.setTag("item", ItemPreview.of(stack));
         } else if (output instanceof IAEFluidStack) {
             tag.setTag(
                 "fluid",

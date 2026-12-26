@@ -25,9 +25,23 @@ public final class HarvestTool {
     private static final Item[] SHOVELS = { Items.wooden_shovel, Items.stone_shovel, Items.iron_shovel,
         Items.diamond_shovel };
 
+    // A single entry also caches misses. In GregTech a miss can mean constructing and testing six tools.
+    private static Block lastBlock;
+    private static int lastMeta;
+    private static ItemStack lastTool;
+
     private HarvestTool() {}
 
     static ItemStack find(Block block, int meta) {
+        if (block != lastBlock || meta != lastMeta) {
+            lastTool = resolve(block, meta);
+            lastBlock = block;
+            lastMeta = meta;
+        }
+        return lastTool;
+    }
+
+    private static ItemStack resolve(Block block, int meta) {
         String tool = block.getHarvestTool(meta);
         int level = Math.max(0, Math.min(3, block.getHarvestLevel(meta)));
         Material material = block.getMaterial();

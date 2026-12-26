@@ -6,6 +6,7 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiChat;
 import net.minecraft.client.settings.KeyBinding;
+import net.minecraft.world.World;
 import net.minecraftforge.client.event.RenderGameOverlayEvent;
 import net.minecraftforge.client.event.RenderLivingEvent;
 import net.minecraftforge.common.MinecraftForge;
@@ -28,7 +29,6 @@ import wailareborn.network.RequestMessage;
 
 public final class ClientHandler {
 
-    private static final int REQUEST_INTERVAL = 5;
     /** Waila already uses numpad 0 and 1, and only one binding per key works. */
     private static final boolean WAILA = Loader.isModLoaded("Waila");
 
@@ -45,13 +45,15 @@ public final class ClientHandler {
         WAILA ? Keyboard.KEY_NUMPAD9 : Keyboard.KEY_NUMPAD1,
         "key.categories.wailareborn");
 
-    private final Overlay overlay = new Overlay(false);
+    private Overlay overlay = new Overlay(false);
+    private World world;
     private RequestMessage lastRequest;
     private int sinceRequest;
 
     private ClientHandler() {
         ClientRegistry.registerKeyBinding(openConfig);
         ClientRegistry.registerKeyBinding(toggle);
+        DetailsKey.register();
     }
 
     public static void register() {
@@ -67,7 +69,16 @@ public final class ClientHandler {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getMinecraft();
         Rows.tick();
-        if (mc.theWorld == null || mc.thePlayer == null || mc.playerController == null || !Config.enabled) {
+        if (world != mc.theWorld) {
+            world = mc.theWorld;
+            overlay = new Overlay(false);
+            Animation.clear();
+            LAST_SEEN.clear();
+            RemoteData.clear();
+            lastRequest = null;
+        }
+        if (!Config.enabled || !canDisplay(mc) || mc.theWorld == null || mc.thePlayer == null) {
+            lastRequest = null;
             overlay.setTarget(null);
             return;
         }
@@ -83,20 +94,24 @@ public final class ClientHandler {
     private void request(RequestMessage request) {
         sinceRequest++;
         if (request != null && RemoteData.serverHasMod
-            && (sinceRequest >= REQUEST_INTERVAL || !request.equals(lastRequest))) {
+            && (!request.equals(lastRequest) || sinceRequest >= RemoteData.interval(request))) {
             Network.CHANNEL.sendToServer(request);
             sinceRequest = 0;
         }
         lastRequest = request;
     }
 
+    private static boolean canDisplay(Minecraft mc) {
+        return !mc.gameSettings.hideGUI && !mc.gameSettings.showDebugInfo
+            && mc.playerController != null
+            && (mc.currentScreen == null || mc.currentScreen instanceof GuiChat);
+    }
+
     @SubscribeEvent
     public void onOverlay(RenderGameOverlayEvent.Post event) {
         if (event.type != RenderGameOverlayEvent.ElementType.ALL) return;
         Minecraft mc = Minecraft.getMinecraft();
-        if (mc.gameSettings.hideGUI || mc.gameSettings.showDebugInfo
-            || mc.playerController == null
-            || mc.currentScreen != null && !(mc.currentScreen instanceof GuiChat)) return;
+        if (!canDisplay(mc)) return;
         overlay.draw(event.resolution, event.partialTicks);
     }
 

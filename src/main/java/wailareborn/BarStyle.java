@@ -16,7 +16,8 @@ public final class BarStyle {
     public static final String[] COLORS = { "auto", "custom", "gradient", "level", "rainbow" };
     public static final String[] LABELS = { "center", "left", "right", "hidden" };
     public static final String[] NUMBERS = { "comma", "dot", "space", "plain", "short", "scientific", "hex" };
-    private static final List<String> WITH_NUMBERS = Arrays.asList("energy", "fluids", "network", "cells", "mods");
+    private static final List<String> WITH_NUMBERS = Arrays
+        .asList("energy", "fluids", "network", "cells", "vis", "mana", "lifeEssence", "mods");
 
     private static final int HEIGHT = 13, OLD_HEIGHT = 11;
     /** Bars of other mods. */
@@ -37,6 +38,9 @@ public final class BarStyle {
         KINDS.put("channels", new int[] { 0x4CC94A, 0xE5383B });
         KINDS.put("cells", new int[] { 0x4CC94A, 0xE5383B });
         KINDS.put("crafting", new int[] { 0x3FA9F5, 0x5BE06B });
+        KINDS.put("vis", new int[] { 0xAE82FF, 0x73E2F8 });
+        KINDS.put("mana", new int[] { 0x37BFFF, 0x54F2C2 });
+        KINDS.put("lifeEssence", new int[] { 0xDC3254, 0xFF9856 });
         KINDS.put(OTHER, new int[] { 0xD13A30, 0xF2C230 });
     }
     private static final String[] SHAPE = { "style", "size", "radius", "background", "label", "numbers" };
@@ -106,6 +110,7 @@ public final class BarStyle {
     private static String kindOf(String key) {
         if (key.startsWith("sample.")) key = key.substring(7);
         if (key.startsWith("tank")) return "fluids";
+        if (key.startsWith("tc.vis.")) return "vis";
         switch (key) {
             case "eu":
                 return "energy";

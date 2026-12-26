@@ -67,31 +67,33 @@ public class VanillaBlockProvider implements IBlockProvider {
         NBTTagCompound data = c.serverData;
         if (data.hasKey("furnace")) {
             furnace(data.getCompoundTag("furnace"), tooltip);
-        } else if (data.hasKey("items") && !GregTechProvider.showsSlots(data) && !NetworkProvider.showsCells(data)) {
-            NBTTagList items = data.getTagList("items", Constants.NBT.TAG_COMPOUND);
-            List<ItemStack> stacks = new ArrayList<>();
-            ItemStack circuit = GregTechProvider.circuit(data);
-            if (circuit != null) stacks.add(circuit);
-            for (int i = 0; i < items.tagCount(); i++) {
-                ItemStack stack = stack(items.getCompoundTagAt(i));
-                if (stack != null) stacks.add(stack);
+        } else if ((data.hasKey("items") || data.hasKey("used") && data.hasKey("size"))
+            && !GregTechProvider.showsSlots(data)
+            && !NetworkProvider.showsCells(data)) {
+                NBTTagList items = data.getTagList("items", Constants.NBT.TAG_COMPOUND);
+                List<ItemStack> stacks = new ArrayList<>();
+                ItemStack circuit = GregTechProvider.circuit(data);
+                if (circuit != null) stacks.add(circuit);
+                for (int i = 0; i < items.tagCount(); i++) {
+                    ItemStack stack = stack(items.getCompoundTagAt(i));
+                    if (stack != null) stacks.add(stack);
+                }
+                if (!stacks.isEmpty()) {
+                    tooltip.row("items")
+                        .add(new ItemsElement(stacks, data.getInteger("more")));
+                }
+                int used = data.getInteger("used"), size = data.getInteger("size");
+                // Nothing can be stored in the slot of the circuit.
+                if (GregTechProvider.hasCircuitSlot(data)) size--;
+                if (used == 0) {
+                    // Below an energy bar it would be unclear what is empty.
+                    if (size > 1 && !data.hasKey("gregtech")) tooltip.row("slots")
+                        .text(tr("empty"));
+                } else if (size > 9 || !data.hasKey("items")) {
+                    tooltip.row("slots")
+                        .property(tr("slots"), used + " / " + size);
+                }
             }
-            if (!stacks.isEmpty()) {
-                tooltip.row("items")
-                    .add(new ItemsElement(stacks, data.getInteger("more")));
-            }
-            int used = data.getInteger("used"), size = data.getInteger("size");
-            // Nothing can be stored in the slot of the circuit.
-            if (GregTechProvider.hasCircuitSlot(data)) size--;
-            if (used == 0) {
-                // Below an energy bar it would be unclear what is empty.
-                if (size > 1 && !data.hasKey("gregtech")) tooltip.row("slots")
-                    .text(tr("empty"));
-            } else if (size > 9) {
-                tooltip.row("slots")
-                    .property(tr("slots"), used + " / " + size);
-            }
-        }
 
         int brewing = data.getInteger("brewing");
         if (brewing > 0) {
@@ -122,14 +124,18 @@ public class VanillaBlockProvider implements IBlockProvider {
             if (furnace.hasKey("slot" + i)) slots[i] = stack(furnace.getCompoundTag("slot" + i));
         }
         int cook = furnace.getInteger("cook"), burn = furnace.getInteger("burn"), fuel = furnace.getInteger("fuel");
-        if (slots[0] != null || slots[1] != null || slots[2] != null) {
+        boolean hidden = furnace.getBoolean("itemsHidden");
+        if (hidden && cook > 0) {
+            tooltip.row("furnace")
+                .bar("recipe", (float) cook / COOKING_TIME, 0xFFA63D, tr("recipe"));
+        } else if (slots[0] != null || slots[1] != null || slots[2] != null) {
             tooltip.row("furnace")
                 .add(new FurnaceElement(slots, (float) cook / COOKING_TIME));
         }
         if (burn > 0) {
             tooltip.row("fuel")
                 .bar("fuel", (float) burn / Math.max(1, fuel), 0xFF7A2F, tr("fuel") + ": " + seconds(burn));
-        } else if (slots[0] == null && slots[1] == null && slots[2] == null) {
+        } else if (!hidden && slots[0] == null && slots[1] == null && slots[2] == null) {
             tooltip.row("furnace")
                 .text(tr("empty"));
         }

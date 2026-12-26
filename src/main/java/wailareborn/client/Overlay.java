@@ -50,8 +50,10 @@ final class Overlay {
 
     private String title;
     private int textWidth, textHeight;
-    /** Place of the panel at full size, and how far it can move on the screen. */
-    private float left, top, freeX, freeY, marginTop;
+    /** Space on screen, excluding the boss bar or the controls around the preview. */
+    private float marginLeft, marginTop, availableWidth, availableHeight;
+    /** Place of the panel at its fitted size, and how far it can move on the screen. */
+    private float left, top, freeX, freeY, fittedScale;
 
     /** Middle of the panel, if it is not where the settings say. */
     private float middleX, middleY;
@@ -86,21 +88,21 @@ final class Overlay {
     }
 
     float getWidth() {
-        return width * Config.scale;
+        return width * fittedScale;
     }
 
     float getHeight() {
-        return height * Config.scale;
+        return height * fittedScale;
     }
 
     /** Value of {@link Config#anchorX} that puts the panel at the given position. */
     float anchorX(float left) {
-        return freeX <= 0 ? 0.5f : MathHelper.clamp_float((left - MARGIN) / freeX, 0, 1);
+        return freeX < 1 ? Config.anchorX : MathHelper.clamp_float((left - marginLeft) / freeX, 0, 1);
     }
 
     /** Value of {@link Config#anchorY} that puts the panel at the given position. */
     float anchorY(float top) {
-        return freeY <= 0 ? 0 : MathHelper.clamp_float((top - marginTop) / freeY, 0, 1);
+        return freeY < 1 ? Config.anchorY : MathHelper.clamp_float((top - marginTop) / freeY, 0, 1);
     }
 
     void setTarget(Target next) {
@@ -175,10 +177,16 @@ final class Overlay {
             default:
                 grow = 0.9f + 0.1f * visibility;
         }
-        float scale = Config.scale * grow;
-        // The panel grows from its middle.
-        float left = this.left + moveX + width * (Config.scale - scale) / 2;
-        float top = this.top + moveY + height * (Config.scale - scale) / 2;
+        // Grow from the middle. Bounce and slide must stay inside the same area as the resting panel.
+        float scale = Math.min(fittedScale * grow, maxScale());
+        float left = marginLeft + MathHelper.clamp_float(
+            this.left - marginLeft + moveX + width * (fittedScale - scale) / 2,
+            0,
+            Math.max(0, availableWidth - width * scale));
+        float top = marginTop + MathHelper.clamp_float(
+            this.top - marginTop + moveY + height * (fittedScale - scale) / 2,
+            0,
+            Math.max(0, availableHeight - height * scale));
         float openTop = height * (1 - open) / 2, openHeight = height * open;
 
         GL11.glPushMatrix();
@@ -218,6 +226,11 @@ final class Overlay {
 
     /** Measures the panel and finds its place. Has to be called once per frame. */
     void layout(Target t, ScaledResolution resolution) {
+        bounds(resolution);
+        int model = Config.showModel ? Config.modelSize : 0;
+        int sides = PADDING * 2 + (model == 0 ? 0 : model + GAP);
+        // Reflow large inventories before shrinking the entire panel, keeping normal-sized text where possible.
+        int rowWidth = Math.max(1, (int) (availableWidth / Math.min(1, Config.scale)) - sides);
         title = trim(t.title);
         textWidth = Draw.font()
             .getStringWidth(title) + (t.tool == null ? 0 : TOOL_WIDTH + 4);
@@ -225,6 +238,7 @@ final class Overlay {
         elements = t.tooltip.getElements();
         if (hasSeparator()) textHeight += SEPARATOR;
         for (Element element : elements) {
+            element.fitWidth(rowWidth);
             textWidth = Math.max(textWidth, element.getWidth());
             textHeight += element.getHeight();
         }
@@ -236,8 +250,7 @@ final class Overlay {
             textHeight += 10;
         }
 
-        int model = Config.showModel ? Config.modelSize : 0;
-        float targetWidth = textWidth + PADDING * 2 + (model == 0 ? 0 : model + GAP);
+        float targetWidth = textWidth + sides;
         float targetHeight = Math.max(textHeight, model) + PADDING * 2;
         if (width == 0) {
             width = targetWidth;
@@ -246,19 +259,33 @@ final class Overlay {
         width = Animation.approach(width, targetWidth, 18);
         height = Animation.approach(height, targetHeight, 18);
 
+        // Fit the animated dimensions, including when a large panel is still shrinking after a target change.
+        fittedScale = Math.min(Config.scale, maxScale());
+        freeX = Math.max(0, availableWidth - getWidth());
+        freeY = Math.max(0, availableHeight - getHeight());
+        left = marginLeft + freeX * (fixed ? 0.5f : Config.anchorX);
+        top = marginTop + freeY * (fixed ? 0.5f : Config.anchorY);
+    }
+
+    private float maxScale() {
+        return Math.min(availableWidth / width, availableHeight / height);
+    }
+
+    private void bounds(ScaledResolution resolution) {
+        int screenWidth = resolution.getScaledWidth(), screenHeight = resolution.getScaledHeight();
+        marginLeft = MARGIN;
         marginTop = MARGIN;
         // Not in the settings, where the panel would jump while it is dragged across the limit.
         if (!preview && BossStatus.bossName != null && BossStatus.statusBarTime > 0 && Config.anchorY < 0.15f) {
             marginTop += 20;
         }
-        freeX = resolution.getScaledWidth() - getWidth() - MARGIN * 2;
-        freeY = resolution.getScaledHeight() - getHeight() - marginTop - MARGIN;
-        left = MARGIN + freeX * Config.anchorX;
-        top = marginTop + freeY * Config.anchorY;
         if (fixed) {
-            left = middleX - getWidth() / 2;
-            top = Math.max(MARGIN, middleY - getHeight() / 2);
+            // The row editor centres the preview between its sidebar and the right edge, above the hints.
+            marginLeft = Math.max(MARGIN, middleX * 2 - screenWidth + MARGIN);
+            marginTop = Math.max(MARGIN, middleY * 2 - screenHeight + MARGIN);
         }
+        availableWidth = Math.max(1, fixed ? 2 * (middleX - marginLeft) : screenWidth - marginLeft - MARGIN);
+        availableHeight = Math.max(1, fixed ? 2 * (middleY - marginTop) : screenHeight - marginTop - MARGIN);
     }
 
     private boolean hasSeparator() {

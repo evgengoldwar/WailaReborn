@@ -2,12 +2,12 @@ package wailareborn.client.element;
 
 import java.util.List;
 
-import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
 
 import wailareborn.Config;
 import wailareborn.api.Element;
+import wailareborn.client.DetailsKey;
 import wailareborn.client.Theme;
 import wailareborn.client.render.Draw;
 import wailareborn.client.render.Items;
@@ -22,6 +22,7 @@ public class ItemsElement extends Element {
     private final List<ItemStack> stacks;
     /** How many there are besides the stacks. */
     private final int more;
+    private int maxColumns = COLUMNS * 2;
 
     public ItemsElement(List<ItemStack> stacks) {
         this(stacks, 0);
@@ -32,22 +33,27 @@ public class ItemsElement extends Element {
         this.more = more;
     }
 
-    /** Everything while shift is held, otherwise as many rows as the settings allow. */
+    /** Everything while the details key is held, otherwise as many rows as the settings allow. */
     private int shown() {
-        return GuiScreen.isShiftKeyDown() ? stacks.size() : Math.min(stacks.size(), Config.itemRows * COLUMNS);
+        return DetailsKey.held() ? stacks.size() : Math.min(stacks.size(), Config.itemRows * COLUMNS);
     }
 
-    /** Many items are spread out, so that they do not go beyond the bottom of the screen. */
+    @Override
+    public void fitWidth(int availableWidth) {
+        maxColumns = Math.max(COLUMNS, Math.min(COLUMNS * 2, availableWidth / SLOT));
+    }
+
+    /** Expand beyond nine columns only as needed for six rows, and only if there is room. */
     private int columns() {
-        int shown = shown();
-        return shown > Config.itemRows * COLUMNS && shown > 54 ? COLUMNS * 2 : COLUMNS;
+        return Math.max(COLUMNS, Math.min(maxColumns, (shown() + 5) / 6));
     }
 
     /** @return null if everything is visible */
     private String hint() {
         int hidden = stacks.size() - shown();
         if (hidden + more <= 0) return null;
-        return I18n.format(hidden > 0 ? "wailareborn.items.shift" : "wailareborn.items.more", hidden + more);
+        return hidden > 0 ? I18n.format("wailareborn.items.shift", DetailsKey.label(), hidden + more)
+            : I18n.format("wailareborn.items.more", more);
     }
 
     @Override
@@ -71,8 +77,8 @@ public class ItemsElement extends Element {
 
     @Override
     public void draw(int x, int y, int width, float alpha) {
-        int columns = columns();
-        for (int i = 0; i < shown(); i++) {
+        int columns = columns(), visible = shown();
+        for (int i = 0; i < visible; i++) {
             int left = x + i % columns * SLOT, top = y + i / columns * SLOT + 1;
             Draw.rounded(left, top, SLOT - 1, SLOT - 1, 2, Draw.fade(Theme.current().inset, alpha * 0.5f));
             ItemStack stack = stacks.get(i);

@@ -34,8 +34,14 @@
  * For more details, see https://docs.gradle.org/8.0.1/userguide/java_library_plugin.html#sec:java_library_configurations_graph
  */
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+
     // For the mixin that hides its tooltip, and for the lines that GregTech adds to it.
     compileOnly("com.github.GTNewHorizons:waila:1.20.4:dev") { transitive = false }
+    // Optional integrations. Each provider is loaded only when its mod is present.
+    compileOnly("thaumcraft:Thaumcraft:1.7.10-4.2.3.5:dev") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:Botania:1.14.5-GTNH:dev") { transitive = false }
+    compileOnly("com.github.GTNewHorizons:BloodMagic:1.10.7:dev") { transitive = false }
 
     // Only for test runs, not needed by the mod itself.
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.9.38-GTNH:dev")

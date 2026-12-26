@@ -57,6 +57,9 @@ public class BarsScreen extends GuiScreen {
         this.parent = parent;
         boolean networks = Loader.isModLoaded("appliedenergistics2");
         for (String kind : BarStyle.kinds()) {
+            if (kind.equals("vis") && !Loader.isModLoaded("Thaumcraft")) continue;
+            if (kind.equals("mana") && !Loader.isModLoaded("Botania")) continue;
+            if (kind.equals("lifeEssence") && !Loader.isModLoaded("AWWayofTime")) continue;
             boolean network = kind.equals("network") || kind.equals("channels")
                 || kind.equals("cells")
                 || kind.equals("crafting");
@@ -249,6 +252,12 @@ public class BarsScreen extends GuiScreen {
                 return new BarElement(key, part, color, Math.round(part * 20) + " / 20");
             case "network":
                 return new BarElement(key, part, 0x9B6BFF, numbers(kind, part, 80000) + " AE").withoutTrail();
+            case "vis":
+                return new BarElement(key, part, 0xAE82FF, "Ordo " + numbers(kind, part, 64)).withoutTrail();
+            case "mana":
+                return new BarElement(key, part, 0x37BFFF, numbers(kind, part, 1000000)).withoutTrail();
+            case "lifeEssence":
+                return new BarElement(key, part, 0xDC3254, numbers(kind, part, 10000) + " LP").withoutTrail();
             case "channels":
                 return new BarElement(key, part, CellsElement.color(part), Math.round(part * 32) + " / 32")
                     .withoutTrail();

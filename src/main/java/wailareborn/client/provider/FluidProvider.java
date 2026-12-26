@@ -15,6 +15,9 @@ public class FluidProvider implements IBlockProvider {
 
     @Override
     public void append(BlockContext context, Tooltip tooltip) {
+        // The altar also exposes its Life Essence as a Forge tank.
+        if (context.serverData.getCompoundTag("bloodMagic")
+            .hasKey("max")) return;
         NBTTagList tanks = context.serverData.getTagList("tanks", Constants.NBT.TAG_COMPOUND);
         for (int i = 0; i < tanks.tagCount(); i++) {
             NBTTagCompound tag = tanks.getCompoundTagAt(i);
