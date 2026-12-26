@@ -1,0 +1,160 @@
+package wailareborn.client.provider;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockCauldron;
+import net.minecraft.block.BlockLever;
+import net.minecraft.block.BlockRedstoneComparator;
+import net.minecraft.block.BlockRedstoneRepeater;
+import net.minecraft.block.BlockRedstoneWire;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.item.ItemRecord;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.tileentity.TileEntityMobSpawner;
+import net.minecraftforge.common.util.Constants;
+
+import wailareborn.api.BlockContext;
+import wailareborn.api.IBlockProvider;
+import wailareborn.api.Tooltip;
+import wailareborn.client.element.FurnaceElement;
+import wailareborn.client.element.ItemsElement;
+
+public class VanillaBlockProvider implements IBlockProvider {
+
+    private static final int BREWING_TIME = 400;
+    private static final int COOKING_TIME = 200;
+    private static final int ON = 0x5BE06B, OFF = 0xFF5F5F;
+    private static final String[] NOTES = { "F#", "G", "G#", "A", "A#", "B", "C", "C#", "D", "D#", "E", "F" };
+
+    @Override
+    public void append(BlockContext c, Tooltip tooltip) {
+        state(c, tooltip);
+        server(c, tooltip);
+    }
+
+    private static void state(BlockContext c, Tooltip tooltip) {
+        tooltip.row("redstone");
+        Block block = c.block;
+        int meta = c.meta;
+        if (block instanceof BlockRedstoneWire) {
+            tooltip.property(tr("power"), Integer.toString(meta), meta > 0 ? 0xFF5F5F : 0);
+        } else if (block instanceof BlockLever) {
+            boolean on = (meta & 8) != 0;
+            tooltip.property(tr("state"), tr(on ? "on" : "off"), on ? ON : OFF);
+        } else if (block instanceof BlockRedstoneRepeater) {
+            tooltip.property(tr("delay"), I18n.format("wailareborn.ticks", (meta >> 2 & 3) + 1));
+        } else if (block instanceof BlockRedstoneComparator) {
+            tooltip.property(tr("mode"), tr((meta & 4) != 0 ? "subtract" : "compare"));
+        } else if (block instanceof BlockCauldron) {
+            tooltip.row("fluids")
+                .bar("cauldron", meta / 3f, 0x3F76E4, meta + " / 3");
+        }
+        if (c.tile instanceof TileEntityMobSpawner) {
+            String mob = ((TileEntityMobSpawner) c.tile).func_145881_a()
+                .getEntityNameToSpawn();
+            String key = "entity." + mob + ".name";
+            String name = I18n.format(key);
+            tooltip.row("spawner")
+                .property(tr("spawns"), name.equals(key) ? mob : name);
+        }
+    }
+
+    private static void server(BlockContext c, Tooltip tooltip) {
+        NBTTagCompound data = c.serverData;
+        if (data.hasKey("furnace")) {
+            furnace(data.getCompoundTag("furnace"), tooltip);
+        } else if ((data.hasKey("items") || data.hasKey("used") && data.hasKey("size"))
+            && !GregTechProvider.showsSlots(data)
+            && !NetworkProvider.showsCells(data)) {
+                NBTTagList items = data.getTagList("items", Constants.NBT.TAG_COMPOUND);
+                List<ItemStack> stacks = new ArrayList<>();
+                ItemStack circuit = GregTechProvider.circuit(data);
+                if (circuit != null) stacks.add(circuit);
+                for (int i = 0; i < items.tagCount(); i++) {
+                    ItemStack stack = stack(items.getCompoundTagAt(i));
+                    if (stack != null) stacks.add(stack);
+                }
+                if (!stacks.isEmpty()) {
+                    tooltip.row("items")
+                        .add(new ItemsElement(stacks, data.getInteger("more")));
+                }
+                int used = data.getInteger("used"), size = data.getInteger("size");
+                // Nothing can be stored in the slot of the circuit.
+                if (GregTechProvider.hasCircuitSlot(data)) size--;
+                if (used == 0) {
+                    // Below an energy bar it would be unclear what is empty.
+                    if (size > 1 && !data.hasKey("gregtech")) tooltip.row("slots")
+                        .text(tr("empty"));
+                } else if (size > 9 || !data.hasKey("items")) {
+                    tooltip.row("slots")
+                        .property(tr("slots"), used + " / " + size);
+                }
+            }
+
+        int brewing = data.getInteger("brewing");
+        if (brewing > 0) {
+            tooltip.row("brewing")
+                .bar("brewing", 1 - (float) brewing / BREWING_TIME, 0xB65CFF, seconds(brewing));
+        }
+        if (data.hasKey("note")) {
+            int note = data.getInteger("note");
+            tooltip.row("music")
+                .property(tr("note"), NOTES[Math.abs(note) % 12] + " (" + note + ")", 0xFFC857);
+        }
+        if (data.hasKey("record")) {
+            ItemStack record = stack(data.getCompoundTag("record"));
+            if (record != null) {
+                tooltip.row("music");
+                tooltip.property(
+                    tr("record"),
+                    record.getItem() instanceof ItemRecord ? ((ItemRecord) record.getItem()).getRecordNameLocal()
+                        : record.getDisplayName(),
+                    0x5CE6FF);
+            }
+        }
+    }
+
+    private static void furnace(NBTTagCompound furnace, Tooltip tooltip) {
+        ItemStack[] slots = new ItemStack[3];
+        for (int i = 0; i < 3; i++) {
+            if (furnace.hasKey("slot" + i)) slots[i] = stack(furnace.getCompoundTag("slot" + i));
+        }
+        int cook = furnace.getInteger("cook"), burn = furnace.getInteger("burn"), fuel = furnace.getInteger("fuel");
+        boolean hidden = furnace.getBoolean("itemsHidden");
+        if (hidden && cook > 0) {
+            tooltip.row("furnace")
+                .bar("recipe", (float) cook / COOKING_TIME, 0xFFA63D, tr("recipe"));
+        } else if (slots[0] != null || slots[1] != null || slots[2] != null) {
+            tooltip.row("furnace")
+                .add(new FurnaceElement(slots, (float) cook / COOKING_TIME));
+        }
+        if (burn > 0) {
+            tooltip.row("fuel")
+                .bar("fuel", (float) burn / Math.max(1, fuel), 0xFF7A2F, tr("fuel") + ": " + seconds(burn));
+        } else if (!hidden && slots[0] == null && slots[1] == null && slots[2] == null) {
+            tooltip.row("furnace")
+                .text(tr("empty"));
+        }
+    }
+
+    /** @return null if the item is unknown */
+    private static ItemStack stack(NBTTagCompound tag) {
+        ItemStack stack = ItemStack.loadItemStackFromNBT(tag);
+        if (stack != null && tag.hasKey("total")) stack.stackSize = tag.getInteger("total");
+        return stack;
+    }
+
+    static String seconds(int ticks) {
+        int seconds = (ticks + 19) / 20;
+        return seconds < 60 ? I18n.format("wailareborn.seconds", seconds)
+            : String.format("%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    static String tr(String key) {
+        return I18n.format("wailareborn." + key);
+    }
+}

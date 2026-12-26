@@ -1,0 +1,52 @@
+package wailareborn.client.element;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.TextureMap;
+import net.minecraft.client.resources.I18n;
+import net.minecraft.util.IIcon;
+import net.minecraftforge.fluids.FluidStack;
+
+import wailareborn.client.Numbers;
+import wailareborn.client.render.Draw;
+
+/** Tank filled with the texture of the fluid. */
+public class FluidElement extends BarElement {
+
+    private final FluidStack fluid;
+
+    /** Bar of a tank with its contents and size as text. */
+    public static BarElement tank(String key, FluidStack fluid, int capacity) {
+        String size = " / " + Numbers.whole("fluids", capacity) + " L";
+        if (fluid == null || fluid.amount <= 0) {
+            return new BarElement(key, 0, 0, I18n.format("wailareborn.empty") + size);
+        }
+        String amount = Numbers.of("fluids", fluid.amount);
+        return new FluidElement(key, fluid, capacity, fluid.getLocalizedName() + " " + amount + size);
+    }
+
+    private FluidElement(String key, FluidStack fluid, int capacity, String label) {
+        super(key, (float) fluid.amount / Math.max(1, capacity), 0x3F76E4, label);
+        this.fluid = fluid;
+    }
+
+    @Override
+    protected boolean texture(float x, float y, float width, float height, float radius, float alpha) {
+        IIcon icon = fluid.getFluid()
+            .getIcon(fluid);
+        if (icon == null) return false;
+        Minecraft.getMinecraft()
+            .getTextureManager()
+            .bindTexture(TextureMap.locationBlocksTexture);
+        Draw.tiled(
+            icon,
+            x,
+            y,
+            width,
+            height,
+            radius,
+            fluid.getFluid()
+                .getColor(fluid),
+            alpha);
+        return true;
+    }
+}
